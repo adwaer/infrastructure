@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
-using In.Cqrs.Query.Queries.Generic;
+using In.DataAccess.Queries;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
 using In.Specifications;

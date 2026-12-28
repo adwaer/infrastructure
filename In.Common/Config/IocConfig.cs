@@ -9,7 +9,7 @@ namespace In.Common.Config
         {
             return services
                 .AddHttpContextAccessor()
-                .AddSingleton<IDiScope, ServiceLocator>()
+                .AddScoped<IDiScope, ServiceLocator>()
                 .AddSingleton<ITypeFactory, TypeFactory>();
         }
     }

@@ -5,8 +5,8 @@ using System.Linq.Expressions;
 using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
-using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
+using MongoDB.Driver.Linq;
 using Newtonsoft.Json;
 
 namespace In.DataAccess.Mongo
@@ -45,10 +45,11 @@ namespace In.DataAccess.Mongo
 
         public async Task<T[]> GetAll<T>() where T : class
         {
-            return await _database
+            var items = await _database
                 .GetCollection<T>(nameof(T))
                 .AsQueryable()
-                .ToArrayAsync();
+                .ToListAsync();
+            return items.ToArray();
         }
 
         public async Task<int> CommitAsync()

@@ -1,8 +1,9 @@
-﻿using In.Cqrs.Query.Criterion.Abstract;
+using In.Cqrs;
+using Cqrs.Domain.Features.Ordering.QueryResult;
 
 namespace Cqrs.Domain.Features.Ordering.Criteria
 {
-    public class UserBalanceCriterion : ICriterion
+    public class UserBalanceCriterion : IQuery<UserBalanceQueryResult>
     {
         public int UserId { get; }
 

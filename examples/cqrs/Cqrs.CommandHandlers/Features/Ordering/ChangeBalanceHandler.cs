@@ -1,40 +1,33 @@
-﻿using System.Threading.Tasks;
 using Cqrs.Domain.Features.Ordering.Aggregates;
 using Cqrs.Domain.Features.Ordering.Commands;
 using Cqrs.Domain.Features.Ordering.Models;
 using Cqrs.Domain.Features.Ordering.Specifications;
-using In.Cqrs.Command;
+using In.Cqrs;
 using In.DDD;
-using In.FunctionalCSharp;
 
-namespace Cqrs.CommandHandlers.Features.Ordering
+namespace Cqrs.CommandHandlers.Features.Ordering;
+
+public class ChangeBalanceHandler(IDomainUow<UserAggregate, UserBalance> domainUow)
+    : ICommandHandler<ChangeBalanceCmd, ChangeBalanceResult>
 {
-    public class ChangeBalanceHandler : ICommandHandler<ChangeBalanceCmd>
+    public async Task<ChangeBalanceResult> HandleAsync(ChangeBalanceCmd message, CancellationToken cancellationToken)
     {
-        private readonly IDomainUow<UserAggregate, UserBalance> _domainUow;
-        private readonly IDomainRepository<UserAggregate, UserBalance> _repository;
+        cancellationToken.ThrowIfCancellationRequested();
+        var validation = message.Validate();
+        if (validation.IsFailure)
+            return new(false, validation.Error);
 
-        public ChangeBalanceHandler(IDomainUow<UserAggregate, UserBalance> domainUow)
-        {
-            _domainUow = domainUow;
-            _repository = domainUow.Repository;
-        }
+        var repository = domainUow.Repository;
+        var aggregate = await repository.FindOne(UserBalanceSpecifications.ForUser(message.UserId));
+        aggregate ??= repository.Add(new UserBalance { UserId = message.UserId });
+        var result = aggregate.ChangeBalance(message.Amount);
+        if (result.IsFailure)
+            return new(false, result.Error);
 
-        public async Task<Result> Handle(ChangeBalanceCmd message)
-        {
-            var aggregate = await _repository
-                .FindOne(UserBalanceSpecifications.WithNonZeroId());
-
-            aggregate ??= _repository.Create();
-
-            return await aggregate.ChangeBalance(message.Amount)
-                .Tap(async aggr =>
-                {
-                    if (!aggregate.IsNew)
-                        _repository.Update(aggr);
-                    
-                    await _domainUow.Commit();
-                });
-        }
+        if (!aggregate.IsNew)
+            repository.Update(aggregate);
+        cancellationToken.ThrowIfCancellationRequested();
+        await domainUow.Commit();
+        return new(true);
     }
 }

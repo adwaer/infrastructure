@@ -1,14 +1,11 @@
-﻿using System;
+using System;
 using System.Reflection;
 using In.Auth.Config;
 using In.Auth.Identity.Server.Config;
 using In.Common.Config;
-using In.Cqrs.Command;
-using In.Cqrs.Command.Nats.Config;
-using In.Cqrs.Command.Simple.Config;
-using In.Cqrs.Nats.Config;
-using In.Cqrs.Query.Nats.Config;
-using In.Cqrs.Query.Simple.Config;
+using In.Cqrs;
+using In.Cqrs.Simple;
+using In.Cqrs.Nats;
 using In.DataAccess.EfCore.Config;
 using In.DataAccess.Mongo.Config;
 using In.DataMapping.Automapper.Config;
@@ -90,82 +87,20 @@ namespace In.Web.Nats
         }
 
         /// <summary>
-        /// Add command sender and handlers
+        /// Add local CQRS dispatch. Register commands and queries explicitly on the returned collection.
         /// </summary>
-        /// <param name="handlersAssemblies">commands handlers assemblies</param>
-        /// <typeparam name="TMsgResult"></typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsSimpleCommands<TMsgResult>(Assembly[] handlersAssemblies)
-            where TMsgResult : class, IMessageResult
+        public IServiceCollection AddCqrsSimple()
         {
-            var builder = new SimpleCommandModuleBuilder<TMsgResult>(_collection, handlersAssemblies);
-            return builder.AddServices();
+            return _collection.AddSimpleCqrs();
         }
 
         /// <summary>
-        /// Add query sender and handlers
+        /// Add NATS CQRS dispatch and optionally start hosted responders.
         /// </summary>
-        /// <param name="handlersAssemblies">query handlers assemblies</param>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsSimpleQueries(Assembly[] handlersAssemblies)
+        public IServiceCollection AddCqrsNats(NatsCqrsOptions options, bool respond = false)
         {
-            var builder = new SimpleQueryModuleBuilder(_collection, handlersAssemblies);
-            return builder.AddServices();
-        }
-        
-        /// <summary>
-        /// Add NATS settings
-        /// </summary>
-        /// <param name="natsSettings"></param>
-        /// <typeparam name="TMsgResult"></typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNats(NatsSettings natsSettings)
-        {
-            var builder = new NatsModuleBuilder(_collection, natsSettings);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS command sender
-        /// </summary>
-        /// <typeparam name="TMsgResult"></typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsCommandSender<TMsgResult>()
-            where TMsgResult : class, IMessageResult
-        {
-            var builder = new NatsCommandMasterModuleBuilder<TMsgResult>(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS command handlers
-        /// </summary>
-        /// <param name="natsSettings"></param>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsCommandHandlers()
-        {
-            var builder = new NatsCommandSlaveModuleBuilder(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS query builder
-        /// </summary>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsQueryBuilder()
-        {
-            var builder = new NatsQueryMasterModuleBuilder(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS query handlers
-        /// </summary>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsQueryHandler()
-        {
-            var builder = new NatsQuerySlaveModuleBuilder(_collection);
-            return builder.AddServices();
+            _collection.AddNatsCqrs(options);
+            return respond ? _collection.AddNatsCqrsResponders() : _collection;
         }
 
         /// <summary>

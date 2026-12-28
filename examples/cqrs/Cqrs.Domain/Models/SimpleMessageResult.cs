@@ -1,9 +1,8 @@
-﻿using In.Cqrs.Command;
 using In.DataAccess.Entity;
 
 namespace Cqrs.Domain.Models
 {
-    public class SimpleMessageResult : HasKeyBase<long>, IMessageResult
+    public class SimpleMessageResult : HasKeyBase<long>
     {
         public string Body { get; set; }
         public string Info { get; set; }

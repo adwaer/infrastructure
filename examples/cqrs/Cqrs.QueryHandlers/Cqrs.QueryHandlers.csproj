@@ -5,11 +5,12 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Cqrs.Domain\Cqrs.Domain.csproj" />
+        <ProjectReference Include="../../../cqrs/In.Cqrs/In.Cqrs.csproj" />
+
+        <ProjectReference Include="..\Cqrs.Domain\Cqrs.Domain.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="In.Infrastructure.Cqrs.Query" Version="1.0.24" />
     </ItemGroup>
 
 </Project>

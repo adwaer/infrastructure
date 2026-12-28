@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace In.Common.Implementations
@@ -14,25 +13,10 @@ namespace In.Common.Implementations
             _serviceProvider = serviceProvider;
         }
 
-        public TSvc Resolve<TSvc>()
-        {
-            return _serviceProvider
-                .GetRequiredService<IHttpContextAccessor>()
-                .HttpContext.RequestServices.GetService<TSvc>();
-        }
+        public TSvc Resolve<TSvc>() => _serviceProvider.GetService<TSvc>();
 
-        public object Resolve(Type type)
-        {
-            return _serviceProvider
-                .GetRequiredService<IHttpContextAccessor>()
-                .HttpContext.RequestServices.GetService(type);
-        }
+        public object Resolve(Type type) => _serviceProvider.GetService(type);
 
-        public IEnumerable<T> ResolveAll<T>()
-        {
-            return _serviceProvider
-                .GetRequiredService<IHttpContextAccessor>()
-                .HttpContext.RequestServices.GetServices<T>();
-        }
+        public IEnumerable<T> ResolveAll<T>() => _serviceProvider.GetServices<T>();
     }
 }

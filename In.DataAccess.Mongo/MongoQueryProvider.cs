@@ -3,8 +3,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
-using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
+using MongoDB.Driver.Linq;
 
 namespace In.DataAccess.Mongo
 {
@@ -26,7 +26,7 @@ namespace In.DataAccess.Mongo
 
         public async Task<ICollection<T>> Get<T>(IQueryable<T> queryable)
         {
-            return await queryable.ToArrayAsync();
+            return await queryable.ToListAsync();
         }
 
         public Task<T> GetOne<T>(IQueryable<T> queryable)

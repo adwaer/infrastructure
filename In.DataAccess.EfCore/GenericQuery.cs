@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
-using In.Cqrs.Query.Queries.Generic;
+using In.DataAccess.Queries;
 using Microsoft.EntityFrameworkCore;
 using X.PagedList;
 

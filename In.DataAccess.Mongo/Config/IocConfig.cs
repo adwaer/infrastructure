@@ -1,6 +1,6 @@
 using System.Reflection;
 using In.Common;
-using In.Cqrs.Query.Queries.Generic;
+using In.DataAccess.Queries;
 using In.DataAccess.EfCore;
 using In.DataAccess.Repository;
 using In.DataAccess.Repository.Abstract;

@@ -5,12 +5,12 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="In.Infrastructure.Cqrs.Command" Version="1.0.24" />
-      <PackageReference Include="In.Infrastructure.Cqrs.Query" Version="1.0.24" />
-      <PackageReference Include="In.Infrastructure.DataAccess" Version="1.0.24" />
-      <PackageReference Include="In.Infrastructure.DDD" Version="1.0.24" />
-      <PackageReference Include="In.Infrastructure.FunctionalCSharp" Version="1.0.24" />
-      <PackageReference Include="In.Infrastructure.Specifications" Version="1.0.24" />
+        <ProjectReference Include="../../../cqrs/In.Cqrs/In.Cqrs.csproj" />
+
+        <ProjectReference Include="..\..\..\In.DataAccess\In.DataAccess.csproj" />
+        <ProjectReference Include="..\..\..\In.DDD\In.DDD.csproj" />
+        <ProjectReference Include="..\..\..\In.FunctionalCSharp\In.FunctionalCSharp.csproj" />
+        <ProjectReference Include="..\..\..\In.Specifications\In.Specifications.csproj" />
     </ItemGroup>
 
 </Project>

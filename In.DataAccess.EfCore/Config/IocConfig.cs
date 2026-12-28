@@ -1,11 +1,12 @@
 using System.Reflection;
 using In.Common;
 using In.DataAccess.EfCore.Implementations;
-using In.Cqrs.Query.Queries.Generic;
+using In.DataAccess.Queries;
 using In.DataAccess.Repository;
 using In.DataAccess.Repository.Abstract;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace In.DataAccess.EfCore.Config
 {
@@ -21,6 +22,8 @@ namespace In.DataAccess.EfCore.Config
         public static IServiceCollection AddEfCoreServices<TCtx>(this IServiceCollection services,
             params Assembly[] assemblies) where TCtx: DbContext
         {
+            services.TryAddScoped<IQueryBuilder, QueryBuilder>();
+
             return services
                 .AddScoped<DbContext, TCtx>()
                 .AddTransient<IDataSetUow, EfDatasetUow>()

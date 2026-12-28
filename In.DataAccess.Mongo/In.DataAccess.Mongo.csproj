@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net8.0</TargetFramework>
@@ -11,13 +11,12 @@
 
     <ItemGroup>
         <ProjectReference Include="..\In.Common\In.Common.csproj" />
-        <ProjectReference Include="..\In.Cqrs.Query\In.Cqrs.Query.csproj" />
         <ProjectReference Include="..\In.DataAccess.EfCore\In.DataAccess.EfCore.csproj" />
         <ProjectReference Include="..\In.DataAccess\In.DataAccess.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="MongoDB.Driver" Version="2.17.0" />
+        <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     </ItemGroup>
 

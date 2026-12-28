@@ -1,88 +1,67 @@
-<img src="https://ci.appveyor.com/api/projects/status/eh969xbccti5ow78/branch/master?svg=true" alt="Project Badge" width="300">
+# Infrastructure
 
-# Getting started
+Shared .NET libraries for CQRS, DDD, data access, mapping, authentication,
+logging and functional programming. Open `Infrastructure.sln` to build and
+test the current libraries.
 
-The project aims to quickly configure the CQRS architecture.
-There are two settings ways:
-1. unallocated
-2. distributed
+## CQRS
 
-Additionally you can use libraries for:
-1. DataMapping
-2. DataAccess
-3. Logging
-4. Functional extensions
-5. Specifications
-6. DDD 
+The unified async API consists of three projects under `cqrs/`.
 
-Ioc config helper you can find [here](docs/ProjectBuilder.cs)
-All projects has nuget packages, all of them starts with: In.Infrastructure
+| Project | NuGet package | Purpose |
+| --- | --- | --- |
+| In.Cqrs | In.Infrastructure.Cqrs | Contracts, dispatcher, registry and pipeline |
+| In.Cqrs.Simple | In.Infrastructure.Cqrs.Simple | In-process execution |
+| In.Cqrs.Nats | In.Infrastructure.Cqrs.Nats | NATS request/reply with hosted responders |
 
+The replacement API uses typed async commands and queries, scoped DI and
+cancellation. Register handlers explicitly using stable subject names.
 
-## Unallocated way
+### In-process
 
-There are 1..M process with api/handlers:
-User send request to api ->
-Api receives a request ->
-Api sends requests to message bus and/or query builder ->
-business logic in query/command handlers
-
-![Simple way diagramm](docs/cqrs_diagramm.png)
-
-### Settings example
-
-We crate our own ProjectBuilder from [here](docs/ProjectBuilder.cs) and use methods in our startup file
-
-```c#
-services.AddCommonServices()	// required: for query builder and message bus
-.AddCqrsSimpleCommands()		// required: for command handlers
-.AddCqrsSimpleQueries()			// required: for query handlers
-.AddLoggingServices()			// optional: if you want ILogService
-.AddDAEfCoreProviders()			// optional: if you have an ef db	(note: you need one of DA implementations for repositories)
-.AddDAMongoProviders()			// optional: if you have moongo db	(note: you need one of DA implementations for repositories)
-.AddDMAutomapper()				// optional: if you want to use automapper and projection queries
-.AddAuth()						// optional: if you want to setting up athentification
+```csharp
+services.AddSimpleCqrs()
+    .AddCommand<CreateOrder, Guid, CreateOrderHandler>("orders.create.v1")
+    .AddQuery<GetOrder, Order, GetOrderHandler>("orders.get.v1");
 ```
 
-## Distributed way
+### Distributed
 
-There are 1..M process with api:
-User send request to api ->
-Api receives a request ->
-Api sends requests to message bus and/or query builder ->
-Query builder/ Message bus wrapper sends it to MQ and subscribes for response ->
-Free command/query handler host gets the message, parse it and send to  message bus and/or query builder ->
-business logic in query/command handlers
+```csharp
+// Requesting application
+services.AddNatsCqrs(new NatsCqrsOptions { Url = "nats://localhost:4222" })
+    .AddCommand<CreateOrder, Guid>("orders.create.v1");
 
-![Distributed way diagramm](docs/cqrs_nats_diagramm.png)
-
-### Settings example
-
-We crate our own ProjectBuilder from [here](docs/ProjectBuilder.cs) and use methods in our startup file
-
-Public api:
-```c#
-services.AddCommonServices()	// required: for query builder and message bus
-.AddCqrsNatsCommandSender()		// required: for command sender
-.AddCqrsNatsQueryBuilder()		// required: for query builder
-.AddLoggingServices()			// optional: if you want ILogService
-.AddDAEfCoreProviders()			// optional: if you have an ef db	(note: you need one of DA implementations for repositories)
-.AddDAMongoProviders()			// optional: if you have moongo db	(note: you need one of DA implementations for repositories)
-.AddDMAutomapper()				// optional: if you want to use automapper and projection queries
-.AddAuth()						// optional: if you want to setting up athentification
+// Worker
+services.AddNatsCqrs(new NatsCqrsOptions { Url = "nats://localhost:4222", QueueGroup = "orders" })
+    .AddNatsCqrsResponders()
+    .AddCommand<CreateOrder, Guid, CreateOrderHandler>("orders.create.v1");
 ```
 
-Private api:
-```c#
-services.AddCommonServices()	// required: for query builder and message bus
-.AddCqrsNatsCommandHandlers()	// required: for nats commands handlers
-.AddCqrsNatsQueryHandler()		// required: for nats query handlers
-.AddLoggingServices()			// optional: if you want ILogService
-.AddDAEfCoreProviders()			// optional: if you have an ef db	(note: you need one of DA implementations for repositories)
-.AddDAMongoProviders()			// optional: if you have moongo db	(note: you need one of DA implementations for repositories)
-.AddDMAutomapper()				// optional: if you want to use automapper and projection queries
-.AddAuth()						// optional: if you want to setting up athentification
+See [CQRS documentation](cqrs/README.md) for dispatching, pipelines, cancellation,
+timeout semantics and test commands. Generic database query contracts live in
+`In.DataAccess.Queries`.
+
+## Release (manual)
+
+Releases are published through the existing [AppVeyor project](https://ci.appveyor.com/).
+Start the release build manually in AppVeyor after pushing the release commit.
+Use a new major package version (2.0.0 for the CQRS breaking changes) and keep
+all package versions consistent. The build should restore, build, test (with
+NATS available), pack and publish `Infrastructure.sln`.
+
+AutoMapper 15 requires a license. Configure licensing for the consuming application
+according to the [AutoMapper licensing documentation](https://docs.automapper.io/en/stable/License-configuration.html).
+
+For local verification:
+
+```sh
+dotnet build Infrastructure.sln
+dotnet test Infrastructure.sln --filter Category!=Integration
 ```
+
+Start a separate local NATS broker to run the integration suite, as described
+in the CQRS documentation.
 
 # Other features
 
@@ -92,7 +71,7 @@ There are implemented specification pattern
 Used for:
 1. specification queries
 2. repository specification query
-3. GenericQueryBuilder (common query way without custom query handler implementation)
+3. GenericQueryBuilder (inject `IQueryBuilder` from `In.DataAccess.Queries` and call `ForGeneric<TEntity>()`; see the [generic query example](examples/README.MD#generic-queries))
 
 ## In.FunctionalCSharp
 
@@ -112,7 +91,7 @@ Configurations:
 1. In.Common:
   _ There are services and helpers _
  Ioc method: **AddCommonServices**
- 
+
  Adds:
  - IDiScope:      service locator
  - ITypeFactory:  try to get Type be string
@@ -122,13 +101,13 @@ Configurations:
       RegisterAssemblyImplementationsScoped,
       RegisterAssemblyImplementationsSingleton,
       AddScopedGenerics`
-      
+
 2. In.Web:
   There are services and middleware
   Ioc method: **AddWebServices**
   Adds:
   - IUserContextService:  uses in controller for getting user data
-  
+
   Middleware method: **UseErrorsMiddleware**
   - Unhandled exceptions wrapper
 3. In.Auth:
@@ -145,11 +124,11 @@ Configurations:
   Ioc method: **AddLoggerServices**
   Add:
     - ILogService: logging methods
-    
+
 5. In.FunctionalCSharp
   There are Functional extensions for business logic
   **Result** - Main functional class
-  
+
 6. In.DDD (**Not ready yet!**)
   There are domain UOW / Repo / Dispatcher / Event Handlers
   Ioc method: DddModuleBuilder.AddServices
@@ -159,248 +138,35 @@ Configurations:
   There are IMapperService abstraction only
   **Implementations libs**:
     - In.DataMapping.Automapper
-  
+
 8. In.DataAccess
   There are abstractions for Domain like IHasKey
   Repositury abstractions:
     - IDatasetUow
     - ILinqProvider
     - IRepository
-    
+
   **Implementations libs**:
     - In.DataAccess.EfCore
     - In.DataAccess.Mongo
-    
-9. In.Cqrs.Command
-  There are abstractions for commands and handlers
-  Abstractions:
-    - ICommandHandler
-    - IMessage
-    - IMessageResult
-    - IMessageSender
-  
-  **Implementations libs**:
-    - In.Cqrs.Command.Simple
-        There are simple in proccess message bus
-        Ioc ext: **AddCommandServices** - registres:
-          - IMessageResult
-          - SimpleMsgBus
-          - Lookup for handlers in assemblies in param
-    - In.Cqrs.Command.Nats
-        There are implementations for NatsMsgBus and queue & reply implementations
-        
-10. In.Cqrs.Query
-    There are abstractions for commands and handlers
-    Abstractions:
-      - ICriterion
-      - IQueryBuilder
-      - IQueryFactory
-      - IQueryFor
-      - IQueryHandler
-      - IGenericQuery
-      - IGenericQueryBuilder
-      - ISingleQueryResult
-      - IMultipleQueryResult
-      
-     **Implementations libs**:
-     - In.Cqrs.Query.Simple
-      There are simple im process message handlers
-     - In.Cqrs.Query.Nats
-      There are Nats query handlers implementations for a master and a slave
-      
-11. In.Auth.Identity.Server
+
+9. In.Cqrs
+    - `ICommand<T>`, `IQuery<T>`, async handlers and `IRequestDispatcher`
+    - `IPipelineBehavior<TRequest, TResponse>` for opt-in execution policies
+    - In.Cqrs.Simple and In.Cqrs.Nats transport adapters
+
+10. In.Auth.Identity.Server
 	There are Configuration and services for indetity server
 	Abstractions:
 		- ISigninService
 		- ITokenService
-		
+
 	AuthException - custom exceptions from services
-	
+
 
 ## Settings summary
 
-To simplify the understanding of the settings, I created a general builder, the methods of which you can copy to your project
-You can find the settings file [here](docs/ProjectBuilder.cs)
-
-```c#
-	public class ProjectBuilder
-    {
-        private readonly IServiceCollection _collection;
-
-        public ProjectBuilder(IServiceCollection collection)
-        {
-            _collection = collection;
-        }
-        
-        /// <summary>
-        /// Adds common services
-        /// </summary
-        /// <returns></returns>
-        public IServiceCollection AddCommonServices()
-        {
-            var builder = new CommonModuleBuilder(_collection);
-            return builder.AddServices();
-            
-        }
-
-        /// <summary>
-        /// Add logging services
-        /// </summary>
-        /// <returns></returns>
-        public IServiceCollection AddLoggingServices()
-        {
-            var builder = new LoggingModuleBuilder(_collection);
-            return builder.AddServices();
-        }
-        
-        /// <summary>
-        /// Add ddd services
-        /// </summary>
-        /// <param name="assemblies">assemblies with ddd repositories and event handlers</param>
-        /// <returns></returns>
-        public IServiceCollection AddDDD(Assembly[] assemblies)
-        {
-            var builder = new DddModuleBuilder(_collection, assemblies);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add identity server connection settings
-        /// </summary>
-        /// <param name="settings"></param>
-        /// <returns></returns>
-        public IServiceCollection AddAuth(AuthenticationSettings settings)
-        {
-            var builder = new AuthModuleBuilder(_collection, settings);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add identity server settings
-        /// </summary>
-        /// <param name="optionsBuilder">db context builder</param>
-        /// <typeparam name="TUser">Type of identity user</typeparam>
-        /// <typeparam name="TCtx">Ef db context type</typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddIdentityServer<TUser, TCtx>(Action<DbContextOptionsBuilder> optionsBuilder)
-            where TUser : IdentityUser where TCtx : DbContext
-        {
-            var builder = new IdentityServerModuleBuilder<TUser, TCtx>(_collection, optionsBuilder);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add command sender and handlers
-        /// </summary>
-        /// <param name="handlersAssemblies">commands handlers assemblies</param>
-        /// <typeparam name="TMsgResult"></typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsSimpleCommands<TMsgResult>(Assembly[] handlersAssemblies)
-            where TMsgResult : class, IMessageResult
-        {
-            var builder = new SimpleCommandModuleBuilder<TMsgResult>(_collection, handlersAssemblies);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add query sender and handlers
-        /// </summary>
-        /// <param name="handlersAssemblies">query handlers assemblies</param>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsSimpleQueries(Assembly[] handlersAssemblies)
-        {
-            var builder = new SimpleQueryModuleBuilder(_collection, handlersAssemblies);
-            return builder.AddServices();
-        }
-        
-        /// <summary>
-        /// Add NATS settings
-        /// </summary>
-        /// <param name="natsSettings"></param>
-        /// <typeparam name="TMsgResult"></typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNats(NatsSenderOptions natsSettings)
-        {
-            var builder = new NatsModuleBuilder(_collection, natsSettings);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS command sender
-        /// </summary>
-        /// <typeparam name="TMsgResult"></typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsCommandSender<TMsgResult>()
-            where TMsgResult : class, IMessageResult
-        {
-            var builder = new NatsCommandMasterModuleBuilder<TMsgResult>(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS command handlers
-        /// </summary>
-        /// <param name="natsSettings"></param>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsCommandHandlers()
-        {
-            var builder = new NatsCommandSlaveModuleBuilder(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS query builder
-        /// </summary>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsQueryBuilder()
-        {
-            var builder = new NatsQueryMasterModuleBuilder(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add NATS query handlers
-        /// </summary>
-        /// <returns></returns>
-        public IServiceCollection AddCqrsNatsQueryHandler()
-        {
-            var builder = new NatsQuerySlaveModuleBuilder(_collection);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add ef core providers
-        /// </summary>
-        /// <param name="repositoryAssemblies"></param>
-        /// <typeparam name="TCtx">Ef db context type</typeparam>
-        /// <returns></returns>
-        public IServiceCollection AddDAEfCoreProviders<TCtx>(Assembly[] repositoryAssemblies) where TCtx : DbContext
-        {
-            var builder = new DataAccessEfCoreModuleBuilder<TCtx>(_collection, repositoryAssemblies);
-            return builder.AddServices();
-        }
-        
-        /// <summary>
-        /// Add providers for mongo da
-        /// </summary>
-        /// <param name="repositoryAssemblies"></param>
-        /// <returns></returns>
-        public IServiceCollection AddDAMongoProviders(Assembly[] repositoryAssemblies)
-        {
-            var builder = new DataAccessMongoModuleBuilder(_collection, repositoryAssemblies);
-            return builder.AddServices();
-        }
-
-        /// <summary>
-        /// Add automapper mappings
-        /// </summary>
-        /// <param name="assembliesWithProfile"></param>
-        /// <returns></returns>
-        public IServiceCollection AddDMAutomapper(Assembly[] assembliesWithProfile)
-        {
-            var builder = new DataMappingAutomapperModuleBuilder(_collection, assembliesWithProfile);
-            return builder.AddServices();
-        }
-    }
-```
-
+See [ProjectBuilder.cs](docs/ProjectBuilder.cs) for optional module registration
+helpers. The source-based CQRS example is in [examples/cqrs](examples/cqrs).
+The older package-based example in `examples/identity`
+remains pinned to its historical NuGet release.

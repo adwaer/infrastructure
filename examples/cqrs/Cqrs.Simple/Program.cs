@@ -1,49 +1,17 @@
-using System;
-using System.Linq;
-using Ef.Dal;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Serilog;
+using Cqrs.QueryHandlers.Features.Ordering;
+using In.Cqrs.Simple;
+using Web.Infrastructure;
 
-namespace Cqrs.Simple
+var migrate = args.Contains("--migrate-db");
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--migrate-db").ToArray());
+builder.Services.AddSimpleCqrs().AddBalanceHandlers(builder.Configuration).AddBalanceHttp();
+builder.Services.AddScoped<IBalanceListReader>(services => services.GetRequiredService<BalanceListReader>());
+builder.Services.AddHealthChecks();
+var app = builder.Build();
+if (migrate)
 {
-    /// <summary>
-    /// Endpoint
-    /// </summary>
-    public static class Program
-    {
-        /// <summary>
-        /// Main method, app starter
-        /// </summary>
-        /// <param name="args"></param>
-        public static void Main(string[] args)
-        {
-            var host = CreateHostBuilder(args)
-                .Build();
-
-            if (args.Any(arg => arg.Equals("--migrate-db")))
-            {
-                using var scope = host.Services.CreateScope();
-                var services = scope.ServiceProvider;
-                SeedData.Initialize(services);
-                Console.WriteLine("EF MIGRATION SOCCEED");
-            }
-            else
-            {
-                host.Run();
-            }
-        }
-
-        /// <summary>
-        /// Helper
-        /// </summary>
-        /// <param name="args"></param>
-        /// <returns></returns>
-        // ReSharper disable once MemberCanBePrivate.Global
-        public static IHostBuilder CreateHostBuilder(string[] args) =>
-            Host.CreateDefaultBuilder(args)
-                .UseSerilog()
-                .ConfigureWebHostDefaults(webBuilder => webBuilder.UseStartup<Startup>());
-    }
+    await app.MigrateBalanceDatabaseAsync();
+    return;
 }
+app.MapBalanceHttp();
+await app.RunAsync();
