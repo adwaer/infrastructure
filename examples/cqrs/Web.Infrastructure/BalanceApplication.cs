@@ -35,8 +35,7 @@ public static class BalanceApplication
         services.AddCommonServices();
         services.AddEfCoreServices<EfCtx>(typeof(EfCtx).Assembly);
         services.AddDddServices(typeof(WriteConsoleAfterUserChangeEventHandler).Assembly);
-        services.AddMappingServices();
-        services.AddScoped<BalanceListReader>();
+        services.AddMappingServices(typeof(BalanceMappingProfile).Assembly);
         return services
             .AddCommand<ChangeBalanceCmd, ChangeBalanceResult, ChangeBalanceHandler>(BalanceSubjects.Change)
             .AddQuery<UserBalanceCriterion, UserBalanceQueryResult, UserBalanceQueryHandler>(BalanceSubjects.Get);

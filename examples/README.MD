@@ -66,19 +66,19 @@ curl 'http://127.0.0.1:5000/balances?page=1&pageSize=10&minBalance=50'
 curl 'http://127.0.0.1:5002/balances?page=1&pageSize=10&minBalance=50'
 ```
 
-The [shared query](cqrs/Cqrs.QueryHandlers/Features/Ordering/BalanceListReader.cs)
-uses `Where`, `OrderBy`, `Select` and `PagedAsync` to return a page of DTOs with
-`items`, `totalCount`, `page` and `pageSize`. Each operation resolves a fresh
-builder since the builder modifies its query state during composition.
-
 Both hosts use the same [BalancesController](cqrs/Web.Infrastructure/BalancesController.cs).
-The controller depends on `IBalanceListReader`. The Simple host registers
-`BalanceListReader`, which injects `IQueryBuilder` and executes the generic query
-locally without registering a CQRS handler for the list. The NATS API registers
-`NatsBalanceListReader`, which dispatches `ListBalancesQuery` containing pagination
-and filter values. The worker's `ListBalancesHandler` calls the local
-`BalanceListReader` against its database. LINQ expression trees, entity types and
-query builders stay in the process that owns database access.
+It injects `IQueryBuilder` directly and uses `Where`, `OrderBy`, `Select` or
+`ProjectTo` and `PagedAsync` to return a page of DTOs with `items`, `totalCount`,
+`page` and `pageSize`. `/balances?mapped=true` demonstrates AutoMapper projection;
+`/balances/summary` demonstrates count, sum, minimum, maximum and average.
+
+The Simple host uses the local EF Core query builder. The NATS host configures
+one generic query catalog and responder in [Program.cs](cqrs/Cqrs.Nats/Program.cs).
+There are no list-specific Reader implementations or CQRS handlers. Example
+entity results are disabled for the remote catalog; use registered projections
+or aggregate results. The typed balance query continues to demonstrate a
+traditional command/query handler. For the supported remote expressions and
+registration API, see [remote generic queries](../cqrs/In.Cqrs.Nats.Queries/README.md).
 
 ## Tests
 
@@ -94,7 +94,10 @@ The tests start actual Kestrel processes on dynamically assigned ports. The NATS
 case starts a separate worker and API, checks that the worker has no public
 balance endpoint, then runs the same HTTP assertions as Simple. Both verify
 initial balance, credit/debit, isolation of two users, rejection of invalid
-commands and generic query filtering, projection, sorting and pagination. Child processes are stopped after the test. The tests use a fresh
+commands and generic query filtering, projection, sorting, pagination and aggregates.
+The additional integration test exercises multiple registered entities and DTOs
+and rejects unregistered fields and entity results. Child processes are stopped
+after the test. The tests use a fresh
 in-memory EF Core database per host.
 
 ## AppVeyor

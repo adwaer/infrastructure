@@ -1,7 +1,7 @@
 # In.Cqrs
 
 The unified CQRS API replaces the separate command and query projects.
-The three projects are part of the repository's `Infrastructure.sln` and
+The three core and transport projects are part of the repository's `Infrastructure.sln` and
 packaged as `In.Infrastructure.Cqrs`, `In.Infrastructure.Cqrs.Simple` and
 `In.Infrastructure.Cqrs.Nats`. Previous published package versions remain
 available to historical consumers:
@@ -123,3 +123,6 @@ distribution, cancellation, deadline expiry and failure reporting.
 The two executable web examples and HTTP flow tests are documented in
 [examples/README.MD](../examples/README.MD). They share the same balance handlers
 and exercise Simple and NATS with separate API and worker processes.
+
+The optional [generic NATS query integration](In.Cqrs.Nats.Queries/README.md) exposes
+`IQueryBuilder.ForGeneric<TEntity>()` through NATS with an allowlisted catalog.

@@ -6,13 +6,15 @@ test the current libraries.
 
 ## CQRS
 
-The unified async API consists of three projects under `cqrs/`.
+The unified async API consists of the core and transport projects under `cqrs/`,
+plus an optional generic-query integration.
 
 | Project | NuGet package | Purpose |
 | --- | --- | --- |
 | In.Cqrs | In.Infrastructure.Cqrs | Contracts, dispatcher, registry and pipeline |
 | In.Cqrs.Simple | In.Infrastructure.Cqrs.Simple | In-process execution |
 | In.Cqrs.Nats | In.Infrastructure.Cqrs.Nats | NATS request/reply with hosted responders |
+| In.Cqrs.Nats.Queries | In.Infrastructure.Cqrs.Nats.Queries | Generic database queries over NATS |
 
 The replacement API uses typed async commands and queries, scoped DI and
 cancellation. Register handlers explicitly using stable subject names.
@@ -40,7 +42,8 @@ services.AddNatsCqrs(new NatsCqrsOptions { Url = "nats://localhost:4222", QueueG
 
 See [CQRS documentation](cqrs/README.md) for dispatching, pipelines, cancellation,
 timeout semantics and test commands. Generic database query contracts live in
-`In.DataAccess.Queries`.
+`In.DataAccess.Queries`. See [remote generic queries](cqrs/In.Cqrs.Nats.Queries/README.md)
+for configuring the same `IQueryBuilder` in both transports.
 
 ## Release (manual)
 

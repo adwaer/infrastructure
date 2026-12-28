@@ -14,6 +14,14 @@ namespace In.DataAccess.Queries
 
         Task<IPagedList<T>> PagedAsync(int pageNumber, int pageSize);
 
+        Task<int> CountAsync();
+
+        Task<T> MinAsync();
+
+        Task<T> MaxAsync();
+
         Task<decimal> SumAsync(Expression<Func<T, decimal>> expression);
+
+        Task<decimal> AverageAsync(Expression<Func<T, decimal>> expression);
     }
 }

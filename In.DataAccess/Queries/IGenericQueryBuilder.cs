@@ -8,7 +8,7 @@ using X.PagedList;
 
 namespace In.DataAccess.Queries
 {
-	public interface IGenericQueryBuilder<TSource> where TSource : class, IHasKey
+	public interface IGenericQueryBuilder<TSource> : IGenericQuery<TSource> where TSource : class, IHasKey
 	{
 		IGenericQuery<TDest> ProjectTo<TDest>()
 			where TDest : class;
@@ -42,11 +42,5 @@ namespace In.DataAccess.Queries
 		IGenericQueryBuilder<TResult> OfType<TResult>()
 			where TResult : class, TSource;
 
-		Task<int> CountAsync();
-		Task<TSource> MinAsync();
-		Task<TSource> MaxAsync();
-		Task<TSource> FirstOrDefaultAsync();
-		Task<IEnumerable<TSource>> AllAsync();
-		Task<IPagedList<TSource>> PagedAsync(int pageNumber, int pageSize);
 	}
 }

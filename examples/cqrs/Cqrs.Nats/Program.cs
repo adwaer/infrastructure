@@ -1,10 +1,8 @@
-using Cqrs.Domain.Features.Ordering;
-using Cqrs.Domain.Features.Ordering.Criteria;
+using Cqrs.Domain.Features.Ordering.Models;
+using Cqrs.Domain.Models;
 using Cqrs.Domain.Features.Ordering.QueryResult;
-using Cqrs.QueryHandlers.Features.Ordering;
-using Cqrs.Nats;
-using In.Cqrs;
 using In.Cqrs.Nats;
+using In.Cqrs.Nats.Queries;
 using Web.Infrastructure;
 
 var migrate = args.Contains("--migrate-db");
@@ -19,19 +17,18 @@ builder.Services.AddNatsCqrs(new NatsCqrsOptions
     QueueGroup = "balance-example",
     MaxConcurrencyPerSubject = 1
 });
-if (role is "Combined" or "Worker")
-    builder.Services.AddBalanceHandlers(builder.Configuration)
-        .AddQuery<ListBalancesQuery, BalancePage, ListBalancesHandler>(BalanceSubjects.List)
-        .AddNatsCqrsResponders();
+var respond = role is "Combined" or "Worker";
+if (respond)
+    builder.Services.AddBalanceHandlers(builder.Configuration).AddNatsCqrsResponders();
 else
-    builder.Services.AddBalanceContracts()
-        .AddQuery<ListBalancesQuery, BalancePage>(BalanceSubjects.List);
+    builder.Services.AddBalanceContracts();
 
-if (role is not "Worker")
-{
-    builder.Services.AddScoped<IBalanceListReader, NatsBalanceListReader>();
-    builder.Services.AddBalanceHttp();
-}
+var catalog = new GenericQueryCatalog()
+    .AddEntity<UserBalance>("user-balance", false, nameof(UserBalance.UserId), nameof(UserBalance.Balance))
+    .AddProjection<UserBalance, BalanceItem>("balance-item")
+    .AddEntity<SimpleMessageResult>("message-result", false, nameof(SimpleMessageResult.Id));
+builder.Services.AddNatsGenericQueries(catalog, respond, useRemoteBuilder: role is not "Worker");
+if (role is not "Worker") builder.Services.AddBalanceHttp();
 builder.Services.AddHealthChecks();
 var app = builder.Build();
 if (migrate)

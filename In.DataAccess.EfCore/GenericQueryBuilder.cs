@@ -78,19 +78,5 @@ namespace In.DataAccess.EfCore
 			return new GenericQueryBuilder<TResult>(queryable, _mapperConfiguration);
 		}
 
-		public async Task<int> CountAsync()
-		{
-			return await Queryable.CountAsync();
-		}
-
-		public Task<TSource> MinAsync()
-		{
-			return Queryable.MinAsync();
-		}
-
-		public Task<TSource> MaxAsync()
-		{
-			return Queryable.MaxAsync();
-		}
 	}
 }

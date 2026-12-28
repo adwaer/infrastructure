@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
-    <ProjectReference Include="../../../cqrs/In.Cqrs.Nats/In.Cqrs.Nats.csproj" />
+    <ProjectReference Include="../../../cqrs/In.Cqrs.Nats.Queries/In.Cqrs.Nats.Queries.csproj" />
     <ProjectReference Include="../Web.Infrastructure/Web.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

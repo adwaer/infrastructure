@@ -79,6 +79,12 @@ public sealed class BalanceFlowTests(ITestOutputHelper output)
         Assert.Equal(1, filtered.TotalCount);
         Assert.Equal(new BalanceItem(1, 100m), Assert.Single(filtered.Items));
 
+        var mapped = await api.GetFromJsonAsync<BalancePage>("/balances?mapped=true&pageSize=1");
+        Assert.Equal(2, mapped.TotalCount);
+        Assert.Equal(new BalanceItem(1, 100m), Assert.Single(mapped.Items));
+        var summary = await api.GetFromJsonAsync<BalanceSummary>("/balances/summary");
+        Assert.Equal(new BalanceSummary(2, 107m, 7m, 100m, 53.5m), summary);
+
         var empty = await api.GetFromJsonAsync<BalancePage>("/balances?minBalance=101");
         Assert.Empty(empty.Items);
         Assert.Equal(0, empty.TotalCount);

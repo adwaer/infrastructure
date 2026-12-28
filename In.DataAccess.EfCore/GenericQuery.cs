@@ -33,6 +33,14 @@ namespace In.DataAccess.EfCore
             return await Queryable.ToPagedListAsync(pageNumber, pageSize);
         }
 
+        public Task<int> CountAsync() => Queryable.CountAsync();
+
+        public Task<TSource> MinAsync() => Queryable.MinAsync();
+
+        public Task<TSource> MaxAsync() => Queryable.MaxAsync();
+
+        public Task<decimal> AverageAsync(Expression<Func<TSource, decimal>> expression) => Queryable.AverageAsync(expression);
+
         public async Task<decimal> SumAsync(Expression<Func<TSource, decimal>> expression)
         {
             return await Queryable.SumAsync(expression);
