@@ -50,7 +50,7 @@ the API synchronizes its cached copy over NATS.
 ## Release (manual)
 
 Releases are built by the manual [Publish NuGet packages workflow](https://github.com/adwaer/infrastructure/actions/workflows/publish.yml).
-All libraries share the default version in root `Directory.Build.props` (1.1.0).
+All libraries share the default version in root `Directory.Build.props` (1.1.1).
 The release includes breaking changes to the previous CQRS and data-access
 contracts, so consumers must upgrade the related packages together.
 
@@ -64,7 +64,7 @@ contracts, so consumers must upgrade the related packages together.
    It contains the `NUGET_USER` secret (NuGet profile name, `Adwaer`). The
    publish job exchanges an OIDC token for an API key valid for one hour.
 3. Open **Actions → Publish NuGet packages → Run workflow** on `master`.
-4. Enter a new version, for example `1.1.0` or `1.1.1`. Leave **publish**
+4. Enter a new version, for example `1.1.1` or `1.1.2`. Leave **publish**
    unchecked to build, run integration tests and download the NuGet artifact.
 5. Check **publish** when ready to release. The same verified package artifact
    is downloaded by the publish job; no rebuild is performed during publishing.
@@ -107,7 +107,46 @@ I always use it for commands way
 Use to make your own identity server
 
 ## In.Web
-Use for api helpers and errors wrapper
+
+Register the request exception middleware before the endpoints it should protect.
+The original parameterless call and the default `{"message":"..."}` JSON
+envelope remain available.
+
+```csharp
+using In.Web.Config;
+using In.Web.Middlerwares;
+
+app.UseErrorsMiddleware(options =>
+{
+    options.MapException = (context, exception) => exception switch
+    {
+        InvalidOperationException => new ErrorResponse(409, new { code = "conflict" }),
+        _ => new ErrorResponse(500, new { code = "internal_error", traceId = context.TraceIdentifier })
+    };
+});
+```
+
+`ErrorResponse` allows selecting the HTTP status, JSON payload and JSON media
+type (for example `application/problem+json`). Set `options.SerializerOptions`
+to customize JSON naming and converters. Use `ErrorResponse.FromException`
+as the fallback for the built-in mapping. Existing client-exception status
+mapping is preserved; `BadHttpRequestException` uses its own status code.
+Unexpected server errors use a generic client message and are logged by the
+middleware. Applications can explicitly choose their own mapping.
+
+The middleware leaves request bodies available for downstream incremental reads
+and endpoint-specific request limits. It writes an error response only before
+the response starts and while the request remains connected. If an exception
+occurs during streaming or after cancellation, the original exception propagates
+to the hosting server so it can terminate the connection or response stream.
+It does not append JSON to a partially transmitted response.
+
+Tests use real Kestrel connections for streamed upload/download, response
+failure after the first chunk and client disconnect:
+
+```sh
+dotnet test In.Web.Tests/In.Web.Tests.csproj -c Release
+```
 
 # Service configuration
 
@@ -129,11 +168,8 @@ Configurations:
 2. In.Web:
   There are services and middleware
   Ioc method: **AddWebServices**
-  Adds:
-  - IUserContextService:  uses in controller for getting user data
-
   Middleware method: **UseErrorsMiddleware**
-  - Unhandled exceptions wrapper
+  - Configurable JSON error responses and streaming-safe exception handling
 3. In.Auth:
   There are configuration extensions:
     - AddAuth

@@ -1,117 +1,50 @@
-﻿using System;
-using System.IO;
-using System.Net;
-using System.Net.Mime;
-using System.Security.Authentication;
-using System.Text;
+using System;
 using System.Threading.Tasks;
-using In.Common.Exceptions;
 using Microsoft.AspNetCore.Http;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace In.Web.Middlerwares
 {
-    /// <summary>
-    /// Middleware for handling exceptions.
-    /// </summary>
     public class ErrorHandlingMiddleware
     {
-        /// <summary>
-        /// A function that can process an HTTP request.
-        /// </summary>
         private readonly RequestDelegate _next;
+        private readonly ErrorHandlingOptions _options;
+        private readonly ILogger<ErrorHandlingMiddleware> _logger;
 
-        /// <summary>
-        /// Initializes a new instance of the class. 
-        /// </summary>
-        /// <param name="next">A function that can process an HTTP request.</param>
         public ErrorHandlingMiddleware(RequestDelegate next)
+            : this(next, new ErrorHandlingOptions(), NullLogger<ErrorHandlingMiddleware>.Instance)
+        {
+        }
+
+        public ErrorHandlingMiddleware(RequestDelegate next, ErrorHandlingOptions options,
+            ILogger<ErrorHandlingMiddleware> logger)
         {
             _next = next;
+            _options = options;
+            _logger = logger;
         }
 
-        /// <summary>
-        /// Execute current chain requests.
-        /// </summary>
-        /// <param name="context">Http context.</param>
         public async Task Invoke(HttpContext context)
         {
-            var bodyAsText = string.Empty;
             try
             {
-                if (context.Request.Headers.TryGetValue("Content-Type", out var headerValues)
-                    && headerValues.Count > 0
-                    && headerValues[0].Contains("application/json"))
-                {
-                    using (var injectedRequestStream = new MemoryStream())
-                    {
-                        using (var bodyReader = new StreamReader(context.Request.Body))
-                        {
-                            bodyAsText = await bodyReader.ReadToEndAsync();
-                            var bytesToWrite = Encoding.UTF8.GetBytes(bodyAsText);
-                            await injectedRequestStream.WriteAsync(bytesToWrite, 0, bytesToWrite.Length);
-                            injectedRequestStream.Seek(0, SeekOrigin.Begin);
-                            context.Request.Body = injectedRequestStream;
-                        }
-
-                        await _next.Invoke(context);
-                    }
-                }
-                else
-                {
-                    await _next.Invoke(context);
-                }
+                await _next(context);
             }
-            catch (Exception ex)
+            // Kestrel owns a started response or an aborted connection. Re-throw the
+            // original exception so the host can terminate the stream correctly.
+            catch (Exception exception) when (!context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested)
             {
-                await HandleExceptionAsync(context, ex);
+                var error = _options.MapException(context, exception);
+                if (error.StatusCode >= StatusCodes.Status500InternalServerError)
+                    _logger.LogError(exception, "Request failed with status {StatusCode}", error.StatusCode);
+
+                context.Response.Clear();
+                context.Response.StatusCode = error.StatusCode;
+                context.Response.Headers.CacheControl = "no-store";
+                await context.Response.WriteAsJsonAsync(error.Body, _options.SerializerOptions,
+                    error.ContentType, context.RequestAborted);
             }
-        }
-
-        private Task HandleExceptionAsync(HttpContext context, Exception exception)
-        {
-            var code = GetHttpStatusCode(exception);
-
-            context.Response.ContentType = MediaTypeNames.Application.Json;
-            context.Response.StatusCode = (int) code;
-
-            return context.Response.WriteAsync(GenerateResponseMessage(exception));
-        }
-
-        private HttpStatusCode GetHttpStatusCode(Exception exception)
-        {
-            var code = HttpStatusCode.InternalServerError;
-
-            switch (exception)
-            {
-                case ArgumentNullException _:
-                case InvalidOperationException _:
-                case BadRequestException _:
-                {
-                    code = HttpStatusCode.BadRequest;
-                    break;
-                }
-                case UnauthorizedAccessException _:
-                case AuthenticationException _:
-                case AuthException _:
-                {
-                    code = HttpStatusCode.Unauthorized;
-                    break;
-                }
-            }
-
-            return code;
-        }
-
-        private string GenerateResponseMessage(Exception exception)
-        {
-            return JsonConvert.SerializeObject(
-                new MiddlewareExceptionWrapper(exception.Message),
-                new JsonSerializerSettings
-                {
-                    ContractResolver = new CamelCasePropertyNamesContractResolver()
-                });
         }
     }
 }

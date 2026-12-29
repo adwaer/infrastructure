@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: NuGet package version (for example 1.1.0)
+        description: NuGet package version (for example 1.1.1)
         required: true
-        default: '1.1.0'
+        default: '1.1.1'
         type: string
       publish:
         description: Publish to NuGet.org after successful tests
@@ -93,7 +93,7 @@ jobs:
       - name: Build libraries
         run: dotnet build Infrastructure.sln -c Release --no-restore -p:Version="$RELEASE_VERSION"
 
-      - name: Test libraries against NATS
+      - name: Test libraries (including NATS and Web streaming)
         run: dotnet test Infrastructure.sln -c Release --no-build --no-restore -p:Version="$RELEASE_VERSION" --logger trx --results-directory TestResults/libraries
 
       - name: Test examples against NATS, PostgreSQL and MongoDB
