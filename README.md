@@ -54,13 +54,19 @@ All libraries share the default version in root `Directory.Build.props` (1.1.0).
 The release includes breaking changes to the previous CQRS and data-access
 contracts, so consumers must upgrade the related packages together.
 
-1. In GitHub, open **Settings → Secrets and variables → Actions** and create
-   the repository secret `NUGET_API_KEY` using a NuGet.org push key with
-   access to the existing and newly introduced packages.
-2. Open **Actions → Publish NuGet packages → Run workflow** on `master`.
-3. Enter a new version, for example `1.1.0` or `1.1.1`. Leave **publish**
+1. Sign in to NuGet.org and open **Trusted Publishing** under your account.
+   Create a policy with owner `Adwaer`, GitHub repository owner `adwaer`,
+   repository `infrastructure`, workflow file `publish.yml`, and environment
+   `nuget-release`. Allow creating packages and publishing new versions with
+   package pattern `In.Infrastructure.*`. See the
+   [trusted publishing documentation](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing).
+2. The GitHub environment `nuget-release` allows publishing from `master`.
+   It contains the `NUGET_USER` secret (NuGet profile name, `Adwaer`). The
+   publish job exchanges an OIDC token for an API key valid for one hour.
+3. Open **Actions → Publish NuGet packages → Run workflow** on `master`.
+4. Enter a new version, for example `1.1.0` or `1.1.1`. Leave **publish**
    unchecked to build, run integration tests and download the NuGet artifact.
-4. Check **publish** when ready to release. The same verified package artifact
+5. Check **publish** when ready to release. The same verified package artifact
    is downloaded by the publish job; no rebuild is performed during publishing.
 
 The build runs the library and example tests with real NATS, PostgreSQL and a

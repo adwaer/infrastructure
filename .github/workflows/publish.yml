@@ -121,6 +121,10 @@ jobs:
     name: Publish to NuGet.org
     if: inputs.publish
     needs: build
+    environment: nuget-release
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -133,13 +137,14 @@ jobs:
           name: nuget-${{ inputs.version }}
           path: artifacts
 
+      - name: NuGet login
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Publish packages
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         shell: bash
-        run: |
-          if [[ -z "$NUGET_API_KEY" ]]; then
-            echo "::error::Configure NUGET_API_KEY in repository Actions secrets"
-            exit 1
-          fi
-          dotnet nuget push 'artifacts/*.nupkg' --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+        run: dotnet nuget push 'artifacts/*.nupkg' --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
