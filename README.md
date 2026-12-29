@@ -49,11 +49,24 @@ the API synchronizes its cached copy over NATS.
 
 ## Release (manual)
 
-Releases are published through the existing [AppVeyor project](https://ci.appveyor.com/).
-Start the release build manually in AppVeyor after pushing the release commit.
-Use a new major package version (2.0.0 for the CQRS breaking changes) and keep
-all package versions consistent. The build should restore, build, test (with
-NATS available), pack and publish `Infrastructure.sln`.
+Releases are built by the manual [Publish NuGet packages workflow](https://github.com/adwaer/infrastructure/actions/workflows/publish.yml).
+All libraries share the default version in root `Directory.Build.props` (1.1.0).
+The release includes breaking changes to the previous CQRS and data-access
+contracts, so consumers must upgrade the related packages together.
+
+1. In GitHub, open **Settings → Secrets and variables → Actions** and create
+   the repository secret `NUGET_API_KEY` using a NuGet.org push key with
+   access to the existing and newly introduced packages.
+2. Open **Actions → Publish NuGet packages → Run workflow** on `master`.
+3. Enter a new version, for example `1.1.0` or `1.1.1`. Leave **publish**
+   unchecked to build, run integration tests and download the NuGet artifact.
+4. Check **publish** when ready to release. The same verified package artifact
+   is downloaded by the publish job; no rebuild is performed during publishing.
+
+The build runs the library and example tests with real NATS, PostgreSQL and a
+MongoDB replica set, then packages only `Infrastructure.sln`. Test results
+and packages are available as workflow artifacts. Publishing is manual and
+requires successful tests. Existing versions are skipped on retry.
 
 AutoMapper 15 requires a license. Configure licensing for the consuming application
 according to the [AutoMapper licensing documentation](https://docs.automapper.io/en/stable/License-configuration.html).

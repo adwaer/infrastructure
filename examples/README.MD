@@ -126,18 +126,16 @@ NATS_TEST_URL=nats://127.0.0.1:4222 \
 dotnet test examples/cqrs/cqrs.sln -c Release --filter FullyQualifiedName~GenericQueryTransitionTests
 ```
 
-## AppVeyor
+## GitHub Actions
 
-Keep `Infrastructure.sln` as the build and packaging solution. The example
-solution is separate, and all example projects set `IsPackable=false`.
+The repository's [manual release workflow](../.github/workflows/publish.yml)
+runs the library and CQRS example tests on Linux with NATS, PostgreSQL and a
+MongoDB replica set, then packs `Infrastructure.sln`. All example projects
+remain non-packable. The test and package artifacts can be downloaded from
+the workflow run before publishing to NuGet.org.
 
-On the existing Windows worker, select **Tests → Script** and **PowerShell**.
-Use the following command:
+For local Windows testing, the original PowerShell runner remains available:
 
 ```powershell
 .\examples\cqrs\test-flows.ps1 -Configuration Release
 ```
-
-The script starts a local broker, runs the library tests and both HTTP flow tests,
-and shuts down the broker even if tests fail. It returns a nonzero exit code
-if a test fails. The script does not publish packages.

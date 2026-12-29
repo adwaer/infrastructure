@@ -5,7 +5,6 @@
         <Authors>Adwaer Team</Authors>
         <Company>Adwaer</Company>
         <PackageId>In.Infrastructure.Specifications</PackageId>
-        <Version>0.0.1</Version>
         <RootNamespace>In.Specifications</RootNamespace>
     </PropertyGroup>
 
