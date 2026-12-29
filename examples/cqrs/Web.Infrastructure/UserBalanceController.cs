@@ -2,6 +2,7 @@ using Cqrs.Domain.Features.Ordering.Commands;
 using Cqrs.Domain.Features.Ordering.Criteria;
 using In.Cqrs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 
 namespace Web.Infrastructure;
 
@@ -10,6 +11,8 @@ namespace Web.Infrastructure;
 public class UserBalanceController(IRequestDispatcher dispatcher) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(decimal), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Get(int id, CancellationToken cancellationToken)
     {
         if (id <= 0) return BadRequest("Invalid user");
@@ -18,6 +21,9 @@ public class UserBalanceController(IRequestDispatcher dispatcher) : ControllerBa
     }
 
     [HttpPost]
+    [Consumes("application/x-www-form-urlencoded", "multipart/form-data")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Post(int id, [FromForm] decimal amount, CancellationToken cancellationToken)
     {
         var result = await dispatcher.SendAsync(new ChangeBalanceCmd(id, amount), cancellationToken);

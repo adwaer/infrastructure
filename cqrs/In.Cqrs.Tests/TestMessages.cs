@@ -7,6 +7,8 @@ public sealed record Create(string Value) : ICommand<Answer>;
 public sealed record Read(string Value) : IQuery<Answer>;
 public sealed record Empty : IQuery<string?>;
 public sealed record Complete : ICommand<Unit>;
+public sealed record Nested(string Value) : IQuery<string>;
+public sealed record Large(int Size) : IQuery<string>;
 public sealed record Slow(int Milliseconds) : IQuery<int>;
 public sealed record Fail : ICommand<Unit>;
 public sealed record Unhandled : IQuery<int>;
@@ -28,6 +30,18 @@ public sealed class ReadHandler(ScopedMarker marker) : IQueryHandler<Read, Answe
 {
     public Task<Answer> HandleAsync(Read request, CancellationToken cancellationToken) =>
         Task.FromResult(new Answer(request.Value, marker.Id));
+}
+
+public sealed class NestedHandler(IRequestDispatcher dispatcher) : IQueryHandler<Nested, string>
+{
+    public async Task<string> HandleAsync(Nested request, CancellationToken cancellationToken) =>
+        (await dispatcher.AskAsync(new Read(request.Value), cancellationToken)).Value;
+}
+
+public sealed class LargeHandler : IQueryHandler<Large, string>
+{
+    public Task<string> HandleAsync(Large request, CancellationToken cancellationToken) =>
+        Task.FromResult(new string('x', request.Size));
 }
 
 public sealed class EmptyHandler : IQueryHandler<Empty, string?>
@@ -120,6 +134,8 @@ internal static class Registrations
         services.AddQuery<Empty, string?, EmptyHandler>(prefix + ".empty");
         services.AddCommand<Complete, Unit, CompleteHandler>(prefix + ".complete");
         services.AddQuery<Slow, int, SlowHandler>(prefix + ".slow");
+        services.AddQuery<Nested, string, NestedHandler>(prefix + ".nested");
+        services.AddQuery<Large, string, LargeHandler>(prefix + ".large");
         services.AddCommand<Fail, Unit, FailHandler>(prefix + ".fail");
         services.AddScoped<IPipelineBehavior<Create, Answer>, FirstBehavior>();
         services.AddScoped<IPipelineBehavior<Create, Answer>, SecondBehavior>();
@@ -132,6 +148,8 @@ internal static class Registrations
         services.AddQuery<Empty, string?>(prefix + ".empty");
         services.AddCommand<Complete, Unit>(prefix + ".complete");
         services.AddQuery<Slow, int>(prefix + ".slow");
+        services.AddQuery<Nested, string>(prefix + ".nested");
+        services.AddQuery<Large, string>(prefix + ".large");
         services.AddCommand<Fail, Unit>(prefix + ".fail");
         services.AddQuery<Unhandled, int>(prefix + ".unhandled");
     }

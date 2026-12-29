@@ -8,5 +8,6 @@
     <None Update="README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../In.Cqrs.Nats/In.Cqrs.Nats.csproj" />
     <ProjectReference Include="../../In.DataAccess/In.DataAccess.csproj" />
+    <ProjectReference Include="../../In.DataMapping/In.DataMapping.csproj" />
   </ItemGroup>
 </Project>

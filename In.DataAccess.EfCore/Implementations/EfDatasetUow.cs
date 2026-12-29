@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Threading;
 using System.Threading.Tasks;
 using In.DataAccess.Repository.Abstract;
 using Microsoft.EntityFrameworkCore;
@@ -17,28 +18,28 @@ namespace In.DataAccess.EfCore.Implementations
             _dbContext = dbContext;
         }
 
-        public async Task<ICollection<T>> Find<T>(Expression<Func<T, bool>> expression) where T : class
+        public async Task<ICollection<T>> Find<T>(Expression<Func<T, bool>> expression, CancellationToken cancellationToken = default) where T : class
         {
             return await _dbContext.Set<T>()
                 .Where(expression)
-                .ToArrayAsync();
+                .ToArrayAsync(cancellationToken);
         }
 
-        public Task<T> FindOne<T>(Expression<Func<T, bool>> expression) where T : class
+        public Task<T> FindOne<T>(Expression<Func<T, bool>> expression, CancellationToken cancellationToken = default) where T : class
         {
             return _dbContext.Set<T>()
-                .FirstOrDefaultAsync(expression);
+                .FirstOrDefaultAsync(expression, cancellationToken);
         }
 
-        public Task<T[]> GetAll<T>() where T : class
+        public Task<T[]> GetAll<T>(CancellationToken cancellationToken = default) where T : class
         {
             return _dbContext.Set<T>()
-                .ToArrayAsync();
+                .ToArrayAsync(cancellationToken);
         }
 
-        public Task<int> CommitAsync()
+        public Task<int> CommitAsync(CancellationToken cancellationToken = default)
         {
-            return _dbContext.SaveChangesAsync();
+            return _dbContext.SaveChangesAsync(cancellationToken);
         }
 
         public void AddEntity<T>(T entity) where T : class

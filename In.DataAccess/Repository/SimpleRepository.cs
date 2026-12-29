@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
@@ -15,20 +16,20 @@ namespace In.DataAccess.Repository
             _dataSetUow = dataSetUow;
         }
 
-        public async Task<IEnumerable<TEntity>> Find(Specification<TEntity> specification)
+        public async Task<IEnumerable<TEntity>> Find(Specification<TEntity> specification, CancellationToken cancellationToken = default)
         {
-            return await _dataSetUow.Find(specification.ToExpression());
+            return await _dataSetUow.Find(specification.ToExpression(), cancellationToken);
         }
 
-        public async Task<TEntity> FindOne(Specification<TEntity> specification)
+        public async Task<TEntity> FindOne(Specification<TEntity> specification, CancellationToken cancellationToken = default)
         {
             return await _dataSetUow
-                .FindOne(specification.ToExpression());
+                .FindOne(specification.ToExpression(), cancellationToken);
         }
 
-        public Task<TEntity[]> GetAll()
+        public Task<TEntity[]> GetAll(CancellationToken cancellationToken = default)
         {
-            return _dataSetUow.GetAll<TEntity>();
+            return _dataSetUow.GetAll<TEntity>(cancellationToken);
         }
 
         public void Add(TEntity data)
@@ -46,9 +47,9 @@ namespace In.DataAccess.Repository
             _dataSetUow.RemoveEntity(data);
         }
 
-        public async Task Save()
+        public async Task Save(CancellationToken cancellationToken = default)
         {
-            await _dataSetUow.CommitAsync();
+            await _dataSetUow.CommitAsync(cancellationToken);
         }
 
     }

@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi.Models;
 
 namespace Web.Infrastructure;
 
@@ -48,6 +49,11 @@ public static class BalanceApplication
     public static IServiceCollection AddBalanceHttp(this IServiceCollection services)
     {
         services.AddControllers().AddApplicationPart(typeof(UserBalanceController).Assembly);
+        services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo
+        {
+            Title = "CQRS Balance API",
+            Version = "v1"
+        }));
         return services;
     }
 
@@ -65,6 +71,11 @@ public static class BalanceApplication
         {
             ResponseWriter = (context, _) => context.Response.WriteAsJsonAsync("The service is online")
         });
-        if (exposeApi) app.MapControllers();
+        if (exposeApi)
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI(options => options.SwaggerEndpoint("v1/swagger.json", "CQRS Balance API v1"));
+            app.MapControllers();
+        }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 using In.Specifications;
@@ -9,11 +10,11 @@ namespace In.DDD
         where TModel : class, IHasKey, new()
         where TAggregate : class, IAggregateRoot<TModel>, new()
     {
-        Task<IEnumerable<TAggregate>> Find(Specification<TModel> specification);
+        Task<IEnumerable<TAggregate>> Find(Specification<TModel> specification, CancellationToken cancellationToken = default);
 
-        Task<TAggregate> FindOne(Specification<TModel> specification);
+        Task<TAggregate> FindOne(Specification<TModel> specification, CancellationToken cancellationToken = default);
 
-        Task<TAggregate[]> GetAll();
+        Task<TAggregate[]> GetAll(CancellationToken cancellationToken = default);
 
         IEnumerable<IDomainMessage<TAggregate>> GetDomainMessages();
 

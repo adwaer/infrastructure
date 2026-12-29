@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+using System.Threading;
+using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
 
@@ -21,14 +22,15 @@ namespace In.DDD.Implementations
             Repository = repository;
         }
 
-        public async Task Commit()
+        public async Task Commit(CancellationToken cancellationToken = default)
         {
             foreach (var domainMessage in Repository.GetDomainMessages())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await _dispatcher.Dispatch(domainMessage);
             }
 
-            await _dbRepo.Save();
+            await _dbRepo.Save(cancellationToken);
         }
     }
 }

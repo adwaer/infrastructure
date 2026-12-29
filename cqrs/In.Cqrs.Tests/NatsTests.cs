@@ -115,6 +115,62 @@ public sealed class NatsTests
         finally { await host.StopAsync(); }
     }
 
+    [Fact]
+    public async Task NestedRequestsCompleteUnderBurstWithoutStarvingOtherSubjects()
+    {
+        var prefix = "cqrs.test." + Guid.NewGuid().ToString("N");
+        var options = new NatsCqrsOptions
+        {
+            Url = BrokerUrl, RequestTimeout = TimeSpan.FromSeconds(10),
+            MaxConcurrencyPerSubject = 4, PendingMessagesPerSubject = 32, MaxInFlightPerSubject = 32
+        };
+        using var host = CreateHost(prefix, options);
+        await host.StartAsync();
+        try
+        {
+            await using var client = CreateClient(prefix, options);
+            await using var scope = client.CreateAsyncScope();
+            var dispatcher = scope.ServiceProvider.GetRequiredService<IRequestDispatcher>();
+            var values = Enumerable.Range(0, 1000).Select(value => value.ToString()).ToArray();
+            var replies = Task.WhenAll(values.Select(value => dispatcher.AskAsync(new Nested(value))));
+            Assert.Equal("healthy", (await dispatcher.AskAsync(new Read("healthy"))).Value);
+            Assert.Equal(values, await replies);
+        }
+        finally { await host.StopAsync(); }
+    }
+
+    [Fact]
+    public async Task FullSubscriptionReturnsOverloadAndOversizeReturnsExplicitError()
+    {
+        var prefix = "cqrs.test." + Guid.NewGuid().ToString("N");
+        var options = new NatsCqrsOptions
+        {
+            Url = BrokerUrl, RequestTimeout = TimeSpan.FromSeconds(5),
+            MaxConcurrencyPerSubject = 1, PendingMessagesPerSubject = 4, MaxInFlightPerSubject = 64
+        };
+        using var host = CreateHost(prefix, options);
+        await host.StartAsync();
+        try
+        {
+            await using var client = CreateClient(prefix, options);
+            await using var scope = client.CreateAsyncScope();
+            var dispatcher = scope.ServiceProvider.GetRequiredService<IRequestDispatcher>();
+            var requests = Enumerable.Range(0, 64).Select(async _ =>
+            {
+                try { await dispatcher.AskAsync(new Slow(100)); return "success"; }
+                catch (RemoteCqrsException error) { return error.Code; }
+            }).ToArray();
+            Assert.Equal("healthy", (await dispatcher.AskAsync(new Read("healthy"))).Value);
+            var results = await Task.WhenAll(requests);
+            Assert.Contains("overloaded", results);
+            Assert.Contains("success", results);
+            Assert.All(results, result => Assert.Contains(result, new[] { "success", "overloaded" }));
+            var error = await Assert.ThrowsAsync<RemoteCqrsException>(() => dispatcher.AskAsync(new Large(2_000_000)));
+            Assert.Equal("response_too_large", error.Code);
+        }
+        finally { await host.StopAsync(); }
+    }
+
     private static IHost CreateHost(string prefix, NatsCqrsOptions options)
     {
         var builder = Host.CreateApplicationBuilder();

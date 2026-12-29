@@ -3,7 +3,7 @@ using NATS.Client.Core;
 
 namespace In.Cqrs.Nats;
 
-internal sealed class NatsTransport(NatsConnection connection, NatsCqrsOptions options, TimeProvider time) : IRequestTransport
+internal sealed class NatsTransport(NatsConnection connection, NatsCqrsOptions options, TimeProvider time, NatsRequestAdmission admission) : IRequestTransport
 {
     public async Task<object?> DispatchAsync(RequestRegistration registration, object request, CancellationToken cancellationToken)
     {
@@ -11,11 +11,13 @@ internal sealed class NatsTransport(NatsConnection connection, NatsCqrsOptions o
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(options.RequestTimeout);
 
-        var envelope = new WireRequest(JsonSerializer.SerializeToElement(request, registration.RequestType),
-            time.GetUtcNow() + options.RequestTimeout);
+        var expiresAt = time.GetUtcNow() + options.RequestTimeout;
         NatsMsg<byte[]> response;
+        SemaphoreSlim? permit = null;
         try
         {
+            permit = await admission.EnterAsync(registration.Subject, deadline.Token).ConfigureAwait(false);
+            var envelope = new WireRequest(JsonSerializer.SerializeToElement(request, registration.RequestType), expiresAt);
             response = await connection.RequestAsync<byte[], byte[]>(registration.Subject,
                 JsonSerializer.SerializeToUtf8Bytes(envelope),
                 replyOpts: new NatsSubOpts { Timeout = options.RequestTimeout, ThrowIfNoResponders = true },
@@ -36,7 +38,9 @@ internal sealed class NatsTransport(NatsConnection connection, NatsCqrsOptions o
             cancellationToken.ThrowIfCancellationRequested();
             throw new TimeoutException($"CQRS request to '{registration.Subject}' timed out");
         }
+        finally { permit?.Release(); }
         cancellationToken.ThrowIfCancellationRequested();
+        if (deadline.IsCancellationRequested) throw new TimeoutException($"CQRS request to '{registration.Subject}' timed out");
 
         WireReply? reply;
         try

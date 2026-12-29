@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 
@@ -28,7 +29,7 @@ namespace In.DataAccess.Repository.Abstract
         /// <param name="queryable"></param>
         /// <typeparam name="T"></typeparam>
         /// <returns></returns>
-        Task<ICollection<T>> Get<T>(IQueryable<T> queryable);
+        Task<ICollection<T>> Get<T>(IQueryable<T> queryable, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Execute and read first result
@@ -36,6 +37,6 @@ namespace In.DataAccess.Repository.Abstract
         /// <param name="queryable"></param>
         /// <typeparam name="T"></typeparam>
         /// <returns></returns>
-        Task<T> GetOne<T>(IQueryable<T> queryable);
+        Task<T> GetOne<T>(IQueryable<T> queryable, CancellationToken cancellationToken = default);
     }
 }

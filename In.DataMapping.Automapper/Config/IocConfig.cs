@@ -1,33 +1,28 @@
-using System.Collections.Generic;
-using System.Linq;
+using System;
 using System.Reflection;
 using AutoMapper;
+using In.DataMapping.Automapper.Metadata;
+using In.DataMapping.Metadata;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace In.DataMapping.Automapper.Config
 {
     public static class IocConfig
     {
-        public static IServiceCollection AddMappingServices(this IServiceCollection services, params Assembly[] assemblies)
+        public static IServiceCollection AddMappingServices(this IServiceCollection services, params Assembly[] assemblies) =>
+            services.AddMappingServices(_ => { }, assemblies);
+
+        public static IServiceCollection AddMappingServices(this IServiceCollection services,
+            Action<IMapperConfigurationExpression> configure, params Assembly[] assemblies)
         {
+            ArgumentNullException.ThrowIfNull(configure);
             services.AddLogging();
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IProjectionMetadataProvider, AutoMapperProjectionMetadataProvider>());
 
-            var mappingProfiles = assemblies.SelectMany(a =>
-                a.DefinedTypes.Where(t => t.BaseType == typeof(Profile) && !t.IsAbstract && t.IsPublic));
-
-            foreach (var mappingProfile in mappingProfiles)
-            {
-                services.AddTransient(typeof(Profile), mappingProfile);
-            }
-
-            return services.AddSingleton<IConfigurationProvider>(provider => new MapperConfiguration(cfg =>
-                {
-                    foreach (var profile in provider.GetService<IEnumerable<Profile>>())
-                        cfg.AddProfile(profile);
-                }, provider.GetRequiredService<ILoggerFactory>()))
-                .AddTransient(typeof(IMapperService), typeof(DefaultMapperService))
-                .AddAutoMapper(_ => { }, assemblies);
+            services.TryAddSingleton<IQueryProjectionProvider, AutoMapperQueryProjectionProvider>();
+            services.TryAddTransient<IMapperService, DefaultMapperService>();
+            return services.AddAutoMapper(configure, assemblies);
         }
     }
 }

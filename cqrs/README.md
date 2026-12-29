@@ -72,7 +72,9 @@ services.AddNatsCqrs(new NatsCqrsOptions
     Url = "nats://127.0.0.1:4222",
     QueueGroup = "orders",
     MaxConcurrencyPerSubject = 16,
-    PendingMessagesPerSubject = 256
+    PendingMessagesPerSubject = 256,
+    MaxInFlightPerSubject = 256,
+    MaxConcurrentHandlers = 256
 })
 .AddNatsCqrsResponders()
 .AddCommand<CreateOrder, Guid, CreateOrderHandler>("orders.create.v1");
@@ -82,7 +84,12 @@ The same dispatch methods work with either transport. NATS handles response
 correlation through its asynchronous request-reply API. The client shares one
 connection, awaits replies with cancellation and a finite deadline, and a
 worker uses an asynchronous subscription with bounded pending messages and
-concurrency per subject. Queue groups distribute requests among replicas.
+concurrency per subject. The client waits asynchronously for a per-subject
+admission permit, including the time spent waiting in its request deadline.
+The worker rejects full subscriptions or exhausted handler capacity with
+`RemoteCqrsException` code `overloaded`; a full subscription cannot block the
+connection reader. A reply larger than the broker payload limit returns
+`response_too_large`. Queue groups distribute requests among replicas.
 The wire envelope contains the request payload and deadline; reply envelopes
 carry a typed result or a sanitized error code. Incoming messages cannot select
 CLR types by name.

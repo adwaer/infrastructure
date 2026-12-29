@@ -83,6 +83,7 @@ public sealed class NatsGenericQueryTests
             Assert.Equal(100m, mutable.Balance);
             Assert.Equal(1, await queries.ForGeneric<SimpleMessageResult>().Where(new Predicate<SimpleMessageResult>(x => x.Body == null)).CountAsync());
             Assert.Equal(1, await queries.ForGeneric<SimpleMessageResult>().Where(new Predicate<SimpleMessageResult>(x => x.Body.Contains("ent"))).CountAsync());
+            Assert.Equal(1, await queries.ForGeneric<SimpleMessageResult>().Where(new Predicate<SimpleMessageResult>(x => x.Body != null && x.Body.Length == 4)).CountAsync());
             await Assert.ThrowsAsync<RemoteCqrsException>(async () => await queries.ForGeneric<UserBalance>().Select(x => x.Id).AllAsync());
             await Assert.ThrowsAsync<RemoteCqrsException>(async () => await queries.ForGeneric<SimpleMessageResult>().AllAsync());
             Assert.Throws<InvalidOperationException>(() => queries.ForGeneric<UserBalance>().Select(x => new Unregistered(x.UserId)));

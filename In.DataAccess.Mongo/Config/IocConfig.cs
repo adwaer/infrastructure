@@ -1,7 +1,6 @@
 using System.Reflection;
 using In.Common;
 using In.DataAccess.Queries;
-using In.DataAccess.EfCore;
 using In.DataAccess.Repository;
 using In.DataAccess.Repository.Abstract;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,15 +19,16 @@ namespace In.DataAccess.Mongo.Config
             params Assembly[] assemblies)
         {
             return services
-                .AddTransient<IDataSetUow, MongoDatasetUow>()
+                .AddScoped<IDataSetUow, MongoDatasetUow>()
+                .AddScoped<IQueryBuilder, MongoQueryBuilder>()
                 .AddTransient<ISimpleQueryProvider, MongoQueryProvider>()
                 .AddTransient<IGreedyQueryProvider, MongoQueryProvider>()
                 .AddTransient(typeof(IRepository<>), typeof(SimpleRepository<>))
                 .RegisterAssemblyImplementationsTransient(typeof(IRepository<>), assemblies)
-                .AddTransient(typeof(IGenericQueryBuilder<>), typeof(GenericQueryBuilder<>))
+                .AddTransient(typeof(IGenericQueryBuilder<>), typeof(MongoGenericQueryBuilder<>))
                 .Scan(scan => scan
                     .FromAssemblies(assemblies)
-                    .AddClasses(classes => classes.AssignableTo(typeof(GenericQueryBuilder<>)))
+                    .AddClasses(classes => classes.AssignableTo(typeof(MongoGenericQueryBuilder<>)))
                     .AsImplementedInterfaces()
                     .WithTransientLifetime()
                 );

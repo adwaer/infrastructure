@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
@@ -22,30 +23,30 @@ namespace In.DDD.Implementations
             _domainMessages = new List<IDomainMessage<TAggregate>>();
         }
 
-        public async Task<IEnumerable<TAggregate>> Find(Specification<TModel> specification)
+        public async Task<IEnumerable<TAggregate>> Find(Specification<TModel> specification, CancellationToken cancellationToken = default)
         {
             var models = await _queryProvider.Get(
                 _queryProvider.GetQuery<TModel>()
-                    .Where(specification.ToExpression())
+                    .Where(specification.ToExpression()), cancellationToken
             );
 
             return models.Select(model => MakeAggregateRoot(model));
         }
 
-        public async Task<TAggregate> FindOne(Specification<TModel> specification)
+        public async Task<TAggregate> FindOne(Specification<TModel> specification, CancellationToken cancellationToken = default)
         {
             var model = await _queryProvider.GetOne(
                 _queryProvider.GetQuery<TModel>()
-                    .Where(specification.ToExpression())
+                    .Where(specification.ToExpression()), cancellationToken
             );
 
             return model == null ? null : MakeAggregateRoot(model);
         }
 
-        public async Task<TAggregate[]> GetAll()
+        public async Task<TAggregate[]> GetAll(CancellationToken cancellationToken = default)
         {
             return (await _queryProvider.Get(
-                    _queryProvider.GetQuery<TModel>()
+                    _queryProvider.GetQuery<TModel>(), cancellationToken
                 ))
                 .Select(model => MakeAggregateRoot(model))
                 .ToArray();

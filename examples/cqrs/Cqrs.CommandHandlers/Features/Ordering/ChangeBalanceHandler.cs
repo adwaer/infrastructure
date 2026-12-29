@@ -18,7 +18,7 @@ public class ChangeBalanceHandler(IDomainUow<UserAggregate, UserBalance> domainU
             return new(false, validation.Error);
 
         var repository = domainUow.Repository;
-        var aggregate = await repository.FindOne(UserBalanceSpecifications.ForUser(message.UserId));
+        var aggregate = await repository.FindOne(UserBalanceSpecifications.ForUser(message.UserId), cancellationToken);
         aggregate ??= repository.Add(new UserBalance { UserId = message.UserId });
         var result = aggregate.ChangeBalance(message.Amount);
         if (result.IsFailure)
@@ -27,7 +27,7 @@ public class ChangeBalanceHandler(IDomainUow<UserAggregate, UserBalance> domainU
         if (!aggregate.IsNew)
             repository.Update(aggregate);
         cancellationToken.ThrowIfCancellationRequested();
-        await domainUow.Commit();
+        await domainUow.Commit(cancellationToken);
         return new(true);
     }
 }

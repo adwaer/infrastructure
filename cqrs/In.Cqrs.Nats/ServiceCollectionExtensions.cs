@@ -14,6 +14,7 @@ public static class ServiceCollectionExtensions
         services.AddCqrsTransport<NatsTransport>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(options);
+        services.TryAddSingleton<NatsRequestAdmission>();
         services.AddSingleton(_ => new NatsConnection(NatsOpts.Default with
         {
             Url = options.Url,

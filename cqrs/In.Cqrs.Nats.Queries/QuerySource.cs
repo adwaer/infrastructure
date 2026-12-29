@@ -10,6 +10,12 @@ namespace In.Cqrs.Nats.Queries;
 
 internal sealed class QuerySource<TEntity> : QuerySourceRegistration where TEntity : class, IHasKey
 {
+    private static readonly MethodInfo OrderByMethod = typeof(IGenericQueryBuilder<TEntity>).GetMethod(nameof(IGenericQueryBuilder<TEntity>.OrderBy))!;
+    private static readonly MethodInfo ThenByMethod = typeof(IGenericQueryBuilder<TEntity>).GetMethod(nameof(IGenericQueryBuilder<TEntity>.ThenBy))!;
+    private static readonly MethodInfo OfTypeMethod = typeof(IGenericQueryBuilder<TEntity>).GetMethod(nameof(IGenericQueryBuilder<TEntity>.OfType))!;
+    private static readonly MethodInfo ProjectToMethod = typeof(IGenericQueryBuilder<TEntity>).GetMethod(nameof(IGenericQueryBuilder<TEntity>.ProjectTo))!;
+    private static readonly MethodInfo ExecuteProjectionMethod = typeof(QuerySource<TEntity>).GetMethod(nameof(ExecuteProjectionAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
     public QuerySource(string name, bool allowEntityResults, string[] fields, int maxPageSize) : base(name, allowEntityResults, fields, maxPageSize)
     {
         foreach (var field in Fields)
@@ -20,27 +26,40 @@ internal sealed class QuerySource<TEntity> : QuerySourceRegistration where TEnti
         }
     }
 
-    internal override Task<GenericQueryReply> ExecuteAsync(IServiceProvider services, GenericQueryRequest request, CancellationToken cancellationToken)
+    internal override Type EntityType => typeof(TEntity);
+
+    internal override object CreateBuilder(IServiceProvider services) =>
+        services.GetRequiredService<IGenericQueryBuilder<TEntity>>();
+
+    internal override object ApplyFilter(object builder, QueryFilter filter)
+    {
+        var parameter = Expression.Parameter(typeof(TEntity), "entity");
+        var expression = Expression.Lambda<Func<TEntity, bool>>(QueryExpressions.Decode(filter.Predicate, parameter, Fields), parameter);
+        return ((IGenericQueryBuilder<TEntity>)builder).Where(new RemoteSpecification(expression));
+    }
+
+    internal override object ApplyOrder(object builder, QueryOrder order)
+    {
+        var parameter = Expression.Parameter(typeof(TEntity), "entity");
+        var key = QueryExpressions.Decode(order.Key, parameter, Fields);
+        var selector = Expression.Lambda(key, parameter);
+        var method = order.ThenBy ? ThenByMethod : OrderByMethod;
+        return method.MakeGenericMethod(key.Type).Invoke(builder, BindingFlags.DoNotWrapExceptions, null,
+            new object[] { selector, order.Descending }, null)!;
+    }
+
+    internal override object ApplyDerivedType(object builder, QuerySourceRegistration target)
+    {
+        if (!typeof(TEntity).IsAssignableFrom(target.EntityType))
+            throw new InvalidOperationException("Generic query target is not derived from the current entity");
+        return OfTypeMethod.MakeGenericMethod(target.EntityType).Invoke(builder, BindingFlags.DoNotWrapExceptions, null, null, null)!;
+    }
+
+    internal override Task<GenericQueryReply> ExecuteAsync(object value, GenericQueryRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (request.Filters is null || request.Orders is null || request.Filters.Length > 32 || request.Orders.Length > 16)
-            throw new InvalidOperationException("Invalid generic query shape");
-        var builder = services.GetRequiredService<IGenericQueryBuilder<TEntity>>();
+        var builder = (IGenericQueryBuilder<TEntity>)value;
         var parameter = Expression.Parameter(typeof(TEntity), "entity");
-        foreach (var filter in request.Filters)
-            builder = builder.Where(new RemoteSpecification(Expression.Lambda<Func<TEntity, bool>>(QueryExpressions.Decode(filter, parameter, Fields), parameter)));
-
-        var ordered = false;
-        foreach (var order in request.Orders)
-        {
-            if (order.ThenBy && !ordered) throw new InvalidOperationException("ThenBy requires OrderBy");
-            var key = QueryExpressions.Decode(order.Key, parameter, Fields);
-            var selector = Expression.Lambda(key, parameter);
-            var method = typeof(IGenericQueryBuilder<TEntity>).GetMethod(order.ThenBy ? "ThenBy" : "OrderBy")!;
-            builder = (IGenericQueryBuilder<TEntity>)method.MakeGenericMethod(key.Type).Invoke(builder, new object[] { selector, order.Descending })!;
-            ordered = true;
-        }
-
         if (request.Projection is null)
         {
             if (!AllowEntityResults && request.Operation is not ("count" or "sum" or "average"))
@@ -50,8 +69,8 @@ internal sealed class QuerySource<TEntity> : QuerySourceRegistration where TEnti
 
         var projection = request.Projection;
         var resultType = projection.Kind == "scalar" ? ScalarTypes.Resolve(projection.Type) : ProjectionType(projection.Type);
-        var execute = typeof(QuerySource<TEntity>).GetMethod(nameof(ExecuteProjectionAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
-        return (Task<GenericQueryReply>)execute.MakeGenericMethod(resultType).Invoke(this, new object[] { builder, request, parameter, cancellationToken })!;
+        return (Task<GenericQueryReply>)ExecuteProjectionMethod.MakeGenericMethod(resultType).Invoke(this,
+            BindingFlags.DoNotWrapExceptions, null, new object[] { builder, request, parameter, cancellationToken }, null)!;
     }
 
     private Task<GenericQueryReply> ExecuteProjectionAsync<TResult>(IGenericQueryBuilder<TEntity> builder,
@@ -61,8 +80,8 @@ internal sealed class QuerySource<TEntity> : QuerySourceRegistration where TEnti
         IGenericQuery<TResult> query;
         if (projection.Kind == "mapped")
         {
-            var method = typeof(IGenericQueryBuilder<TEntity>).GetMethod("ProjectTo")!;
-            query = (IGenericQuery<TResult>)method.MakeGenericMethod(typeof(TResult)).Invoke(builder, null)!;
+            query = (IGenericQuery<TResult>)ProjectToMethod.MakeGenericMethod(typeof(TResult)).Invoke(builder,
+                BindingFlags.DoNotWrapExceptions, null, null, null)!;
         }
         else
         {
@@ -107,22 +126,22 @@ internal sealed class QuerySource<TEntity> : QuerySourceRegistration where TEnti
         cancellationToken.ThrowIfCancellationRequested();
         switch (request.Operation)
         {
-            case "first": return Reply(await query.FirstOrDefaultAsync());
-            case "all": return Reply((await query.AllAsync()).ToArray());
-            case "count": return Reply(await query.CountAsync());
-            case "min": return Reply(await query.MinAsync());
-            case "max": return Reply(await query.MaxAsync());
+            case "first": return Reply(await query.FirstOrDefaultAsync(cancellationToken));
+            case "all": return Reply((await query.AllAsync(cancellationToken)).ToArray());
+            case "count": return Reply(await query.CountAsync(cancellationToken));
+            case "min": return Reply(await query.MinAsync(cancellationToken));
+            case "max": return Reply(await query.MaxAsync(cancellationToken));
             case "sum":
             case "average":
                 var selector = request.Selector ?? throw new InvalidOperationException("Missing aggregate selector");
                 var body = selector.Kind == "parameter" && ScalarTypes.IsScalar(typeof(T))
                     ? parameter : QueryExpressions.Decode(selector, parameter, fields);
                 var aggregate = Expression.Lambda<Func<T, decimal>>(body, parameter);
-                return Reply(request.Operation == "sum" ? await query.SumAsync(aggregate) : await query.AverageAsync(aggregate));
+                return Reply(request.Operation == "sum" ? await query.SumAsync(aggregate, cancellationToken) : await query.AverageAsync(aggregate, cancellationToken));
             case "page":
                 if (request.Page < 1 || request.PageSize < 1 || request.PageSize > MaxPageSize || (long)(request.Page - 1) * request.PageSize > int.MaxValue)
                     throw new InvalidOperationException("Invalid page parameters");
-                var page = await query.PagedAsync(request.Page, request.PageSize);
+                var page = await query.PagedAsync(request.Page, request.PageSize, cancellationToken);
                 return new GenericQueryReply(JsonSerializer.SerializeToElement(page.ToArray()), page.TotalItemCount);
             default: throw new InvalidOperationException("Unsupported generic query operation");
         }

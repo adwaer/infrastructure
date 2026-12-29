@@ -2,30 +2,27 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Expressions;
-using System.Threading.Tasks;
-using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using In.DataMapping;
 using In.DataAccess.Queries;
 using In.DataAccess.Entity.Abstract;
 using In.DataAccess.Repository.Abstract;
 using In.Specifications;
-using Microsoft.EntityFrameworkCore;
 
 namespace In.DataAccess.EfCore
 {
 	public class GenericQueryBuilder<TSource> : GenericQuery<TSource>, IGenericQueryBuilder<TSource>
 		where TSource : class, IHasKey
 	{
-		private readonly IConfigurationProvider _mapperConfiguration;
+		private readonly IQueryProjectionProvider _mapperConfiguration;
 
-		private GenericQueryBuilder(IQueryable<TSource> queryable, IConfigurationProvider mapperConfigurationProvider)
+		private GenericQueryBuilder(IQueryable<TSource> queryable, IQueryProjectionProvider mapperConfigurationProvider)
 			: base(queryable)
 		{
 			_mapperConfiguration = mapperConfigurationProvider;
 		}
 
 		[SuppressMessage("ReSharper", "UnusedMember.Global")]
-		public GenericQueryBuilder(ISimpleQueryProvider linqProvider, IConfigurationProvider mapperConfigurationProvider)
+		public GenericQueryBuilder(ISimpleQueryProvider linqProvider, IQueryProjectionProvider mapperConfigurationProvider)
 			: base(linqProvider.GetQuery<TSource>())
 		{
 			_mapperConfiguration = mapperConfigurationProvider;
@@ -34,7 +31,7 @@ namespace In.DataAccess.EfCore
 		public IGenericQuery<TDest> ProjectTo<TDest>()
 			where TDest : class
 		{
-			return new GenericQuery<TDest>(Queryable.ProjectTo<TDest>(_mapperConfiguration));
+			return new GenericQuery<TDest>(_mapperConfiguration.Project<TDest>(Queryable));
 		}
 
 		public IGenericQueryBuilder<TDest> SwitchEntity<TDest>(Expression<Func<TSource, TDest>> switchExpression)
@@ -66,8 +63,8 @@ namespace In.DataAccess.EfCore
 		public IGenericQueryBuilder<TSource> ThenBy<TKey>(Expression<Func<TSource, TKey>> keySelector,
 			bool descending = false)
 		{
-			var quaryable = (IOrderedQueryable<TSource>) Queryable;
-			Queryable = descending ? quaryable.ThenByDescending(keySelector) : quaryable.ThenBy(keySelector);
+			var ordered = (IOrderedQueryable<TSource>) Queryable;
+			Queryable = descending ? ordered.ThenByDescending(keySelector) : ordered.ThenBy(keySelector);
 			return this;
 		}
 

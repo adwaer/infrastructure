@@ -1,6 +1,7 @@
 using System.Net;
 using Cqrs.Domain.Features.Ordering.QueryResult;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -12,7 +13,7 @@ public sealed class BalanceFlowTests(ITestOutputHelper output)
     public async Task SimpleFlow()
     {
         await using var api = await WebProcess.StartAsync("Cqrs.Simple");
-        try { await VerifyBalanceFlow(api.Client); }
+        try { await VerifySwagger(api.Client); await VerifyBalanceFlow(api.Client); }
         finally { output.WriteLine(api.Output); }
     }
 
@@ -28,7 +29,9 @@ public sealed class BalanceFlowTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.NotFound, workerResponse.StatusCode);
         using var workerListResponse = await worker.Client.GetAsync("/balances");
         Assert.Equal(HttpStatusCode.NotFound, workerListResponse.StatusCode);
-        try { await VerifyBalanceFlow(api.Client); }
+        using var workerSwagger = await worker.Client.GetAsync("/swagger/v1/swagger.json");
+        Assert.Equal(HttpStatusCode.NotFound, workerSwagger.StatusCode);
+        try { await VerifySwagger(api.Client); await VerifyBalanceFlow(api.Client); }
         finally
         {
             output.WriteLine(api.Output);
@@ -42,8 +45,23 @@ public sealed class BalanceFlowTests(ITestOutputHelper output)
     {
         var url = Environment.GetEnvironmentVariable("NATS_TEST_URL") ?? "nats://127.0.0.1:4222";
         await using var api = await WebProcess.StartAsync("Cqrs.Nats", "--Nats:Role=Combined", $"--Nats:Url={url}");
-        try { await VerifyBalanceFlow(api.Client); }
+        try { await VerifySwagger(api.Client); await VerifyBalanceFlow(api.Client); }
         finally { output.WriteLine(api.Output); }
+    }
+
+    private static async Task VerifySwagger(HttpClient api)
+    {
+        var html = await api.GetStringAsync("/swagger/index.html");
+        Assert.Contains("Swagger UI", html);
+        using var document = JsonDocument.Parse(await api.GetStringAsync("/swagger/v1/swagger.json"));
+        var paths = document.RootElement.GetProperty("paths");
+        var balance = paths.GetProperty("/user/{id}/balance");
+        Assert.True(balance.TryGetProperty("get", out _));
+        var form = balance.GetProperty("post").GetProperty("requestBody").GetProperty("content")
+            .GetProperty("application/x-www-form-urlencoded");
+        Assert.True(form.GetProperty("schema").GetProperty("properties").TryGetProperty("amount", out _));
+        Assert.True(paths.GetProperty("/balances").TryGetProperty("get", out _));
+        Assert.True(paths.GetProperty("/balances/summary").TryGetProperty("get", out _));
     }
 
     private static async Task VerifyBalanceFlow(HttpClient api)

@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+using System.Threading;
+using System.Threading.Tasks;
 using In.DataAccess.Entity.Abstract;
 
 namespace In.DDD
@@ -8,6 +9,6 @@ namespace In.DDD
         where TAggregate : class, IAggregateRoot<TModel>, new()
     {
         IDomainRepository<TAggregate, TModel> Repository { get; }
-        Task Commit();
+        Task Commit(CancellationToken cancellationToken = default);
     }
 }

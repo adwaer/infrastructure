@@ -1,6 +1,8 @@
 using System.Reflection;
 using In.Common;
 using In.DataAccess.EfCore.Implementations;
+using In.DataAccess.EfCore.Metadata;
+using In.DataAccess.Metadata;
 using In.DataAccess.Queries;
 using In.DataAccess.Repository;
 using In.DataAccess.Repository.Abstract;
@@ -23,10 +25,11 @@ namespace In.DataAccess.EfCore.Config
             params Assembly[] assemblies) where TCtx: DbContext
         {
             services.TryAddScoped<IQueryBuilder, QueryBuilder>();
+            services.TryAddScoped<IEntityMetadataProvider, EfEntityMetadataProvider>();
 
             return services
-                .AddScoped<DbContext, TCtx>()
-                .AddTransient<IDataSetUow, EfDatasetUow>()
+                .AddScoped<DbContext>(services => services.GetRequiredService<TCtx>())
+                .AddScoped<IDataSetUow, EfDatasetUow>()
                 .AddTransient<ISimpleQueryProvider, EfSimpleQueryProvider>()
                 .AddTransient<IGreedyQueryProvider, EfGreedyQueryProvider>()
                 .AddTransient(typeof(IRepository<>), typeof(SimpleRepository<>))

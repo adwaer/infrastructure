@@ -15,12 +15,15 @@ internal sealed class NatsResponder(
     TimeProvider time,
     ILogger<NatsResponder> logger) : BackgroundService
 {
+    private readonly SemaphoreSlim handlerSlots = new(options.MaxConcurrentHandlers, options.MaxConcurrentHandlers);
+    private readonly HashSet<string> handlerSubjects = registry.Handlers.Select(handler => handler.Subject).ToHashSet(StringComparer.Ordinal);
     private readonly List<(RequestRegistration Registration, INatsSub<byte[]> Subscription)> subscriptions = [];
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
         if (registry.Handlers.Count == 0)
             throw new InvalidOperationException("No CQRS handlers registered for the NATS responder");
+        connection.MessageDropped += OnMessageDroppedAsync;
         try
         {
             foreach (var registration in registry.Handlers)
@@ -31,7 +34,7 @@ internal sealed class NatsResponder(
                         ChannelOpts = new NatsSubChannelOpts
                         {
                             Capacity = options.PendingMessagesPerSubject,
-                            FullMode = BoundedChannelFullMode.Wait
+                            FullMode = BoundedChannelFullMode.DropWrite
                         }
                     }, cancellationToken: cancellationToken).ConfigureAwait(false);
                 subscriptions.Add((registration, subscription));
@@ -41,6 +44,7 @@ internal sealed class NatsResponder(
         }
         catch
         {
+            connection.MessageDropped -= OnMessageDroppedAsync;
             await DisposeSubscriptions().ConfigureAwait(false);
             throw;
         }
@@ -59,6 +63,11 @@ internal sealed class NatsResponder(
         if (string.IsNullOrEmpty(message.ReplyTo)) return;
 
         WireReply reply;
+        if (!await handlerSlots.WaitAsync(0, stoppingToken).ConfigureAwait(false))
+        {
+            await ReplyAsync(message.ReplyTo, registration.Subject, WireReply.Failure("overloaded"), stoppingToken).ConfigureAwait(false);
+            return;
+        }
         try
         {
             message.EnsureSuccess();
@@ -86,16 +95,40 @@ internal sealed class NatsResponder(
             reply = WireReply.Failure("handler_failed");
         }
 
+        finally { handlerSlots.Release(); }
+
+        await ReplyAsync(message.ReplyTo, registration.Subject, reply, stoppingToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask OnMessageDroppedAsync(object? sender, NatsMessageDroppedEventArgs args)
+    {
+        // NATS dispatches this event off the socket reader. Replying with an explicit rejection
+        // keeps the incoming subscription non-blocking, including during nested calls.
+        if (string.IsNullOrEmpty(args.ReplyTo) || !handlerSubjects.Contains(args.Subject))
+            return;
+        using var deadline = new CancellationTokenSource(options.RequestTimeout);
+        await ReplyAsync(args.ReplyTo, args.Subject, WireReply.Failure("overloaded"), deadline.Token).ConfigureAwait(false);
+    }
+
+    private async ValueTask ReplyAsync(string replyTo, string subject, WireReply reply, CancellationToken cancellationToken)
+    {
         try
         {
-            await message.ReplyAsync(JsonSerializer.SerializeToUtf8Bytes(reply),
-                cancellationToken: stoppingToken).ConfigureAwait(false);
+            await connection.PublishAsync(replyTo, JsonSerializer.SerializeToUtf8Bytes(reply),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
-        catch (NatsException ex)
+        catch (NatsPayloadTooLargeException)
         {
-            logger.LogWarning(ex, "CQRS reply could not be sent for {Subject}", registration.Subject);
+            try
+            {
+                await connection.PublishAsync(replyTo, JsonSerializer.SerializeToUtf8Bytes(WireReply.Failure("response_too_large")),
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+            catch (NatsException ex) { logger.LogWarning(ex, "CQRS rejection could not be sent for {Subject}", subject); }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (NatsException ex) { logger.LogWarning(ex, "CQRS reply could not be sent for {Subject}", subject); }
     }
 
     private async Task<WireReply> ExecuteAsync(RequestRegistration registration, WireRequest request, CancellationToken stoppingToken)
@@ -120,6 +153,7 @@ internal sealed class NatsResponder(
         try
         {
             var result = await registration.ExecuteAsync(scope.ServiceProvider, value, deadline.Token).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
             return new WireReply(true, JsonSerializer.SerializeToElement(result, registration.ResponseType), null);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
@@ -131,7 +165,11 @@ internal sealed class NatsResponder(
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         try { await base.StopAsync(cancellationToken).ConfigureAwait(false); }
-        finally { await DisposeSubscriptions().ConfigureAwait(false); }
+        finally
+        {
+            connection.MessageDropped -= OnMessageDroppedAsync;
+            await DisposeSubscriptions().ConfigureAwait(false);
+        }
     }
 
     private async Task DisposeSubscriptions()

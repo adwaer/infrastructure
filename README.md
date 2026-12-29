@@ -43,7 +43,9 @@ services.AddNatsCqrs(new NatsCqrsOptions { Url = "nats://localhost:4222", QueueG
 See [CQRS documentation](cqrs/README.md) for dispatching, pipelines, cancellation,
 timeout semantics and test commands. Generic database query contracts live in
 `In.DataAccess.Queries`. See [remote generic queries](cqrs/In.Cqrs.Nats.Queries/README.md)
-for configuring the same `IQueryBuilder` in both transports.
+for configuring the same `IQueryBuilder` in both transports. The NATS worker can
+automatically discover the catalog from DataAccess and DataMapping metadata providers;
+the API synchronizes its cached copy over NATS.
 
 ## Release (manual)
 
@@ -173,3 +175,26 @@ See [ProjectBuilder.cs](docs/ProjectBuilder.cs) for optional module registration
 helpers. The source-based CQRS example is in [examples/cqrs](examples/cqrs).
 The older package-based example in `examples/identity`
 remains pinned to its historical NuGet release.
+
+### Data access changes
+
+Generic query terminals, repository reads, and asynchronous commits accept an
+optional cancellation token. Custom implementations of those interfaces must
+update their signatures. Register mappings through `AddMappingServices`, which
+registers the projection abstraction shared by EF Core and MongoDB. The
+configuration overload accepts an AutoMapper configuration action, including
+license settings for production deployments. Each scope
+uses one unit of work. EF Core greedy loading follows model metadata, stops
+cycles, and defaults to a maximum navigation depth of eight.
+
+MongoDB uses the native LINQ provider and stages writes until commit. Both
+`CommitAsync` and the explicitly synchronous `Commit` execute staged writes in
+a MongoDB transaction (requires a replica set or sharded cluster). Existing
+collections created by earlier versions under the literal names `T` and
+`TEntity` need migration into the collections named after their entity types
+before upgrading. Read operations access persisted data; uncommitted writes are
+held by the scoped unit of work.
+
+To include the MongoDB integration test, supply
+`CQRS_TEST_MONGO_URL` pointing to a test replica set in addition to the NATS and
+PostgreSQL test configuration described in the examples.

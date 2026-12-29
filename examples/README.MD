@@ -29,6 +29,14 @@ dotnet run --project examples/cqrs/Cqrs.Nats -- --Nats:Role=Worker --urls=http:/
 dotnet run --project examples/cqrs/Cqrs.Nats -- --Nats:Role=Api --urls=http://127.0.0.1:5002
 ```
 
+Open Swagger UI to execute the common API interactively:
+
+- Simple: http://127.0.0.1:5000/swagger
+- NATS (Combined or Api): http://127.0.0.1:5002/swagger
+
+The NATS Worker role exposes only the health endpoint. The OpenAPI document
+for each HTTP API is available at `/swagger/v1/swagger.json`.
+
 Use HTTP port 5000 for Simple and 5002 for NATS:
 
 ```sh
@@ -72,10 +80,12 @@ It injects `IQueryBuilder` directly and uses `Where`, `OrderBy`, `Select` or
 `page` and `pageSize`. `/balances?mapped=true` demonstrates AutoMapper projection;
 `/balances/summary` demonstrates count, sum, minimum, maximum and average.
 
-The Simple host uses the local EF Core query builder. The NATS host configures
-one generic query catalog and responder in [Program.cs](cqrs/Cqrs.Nats/Program.cs).
+The Simple host uses the local EF Core query builder. The NATS worker discovers its catalog from EF Core and AutoMapper in
+[Program.cs](cqrs/Cqrs.Nats/Program.cs) and excludes the internal message audit entity.
+The API has no EF Core model or mapping configuration; it retrieves and caches
+the worker metadata over NATS.
 There are no list-specific Reader implementations or CQRS handlers. Example
-entity results are disabled for the remote catalog; use registered projections
+entity results are disabled for the remote catalog; use discovered projections
 or aggregate results. The typed balance query continues to demonstrate a
 traditional command/query handler. For the supported remote expressions and
 registration API, see [remote generic queries](../cqrs/In.Cqrs.Nats.Queries/README.md).
@@ -96,9 +106,25 @@ balance endpoint, then runs the same HTTP assertions as Simple. Both verify
 initial balance, credit/debit, isolation of two users, rejection of invalid
 commands and generic query filtering, projection, sorting, pagination and aggregates.
 The additional integration test exercises multiple registered entities and DTOs
-and rejects unregistered fields and entity results. Child processes are stopped
+and rejects unregistered fields and entity results. Automatic-discovery tests
+verify mapped DTOs, relationships, inheritance, worker-side exclusions (even with
+a conflicting client catalog), and version refresh after worker configuration changes. Child processes are stopped
 after the test. The tests use a fresh
 in-memory EF Core database per host.
+
+The transition tests use the same model and assertions for local and remote
+queries, including mixed `OfType`/`SwitchEntity` chains, filtering, ordering,
+projections, aggregates and pagination. They default to EF Core InMemory.
+For a real PostgreSQL check, set `CQRS_TEST_POSTGRES_URL` to an Npgsql connection
+string for a local test server whose user can create/drop databases. The tests
+create and delete uniquely named databases; the database specified in the
+connection string is not used for test data.
+
+```sh
+CQRS_TEST_POSTGRES_URL='Host=127.0.0.1;Port=5432;Username=postgres;Password=postgres' \
+NATS_TEST_URL=nats://127.0.0.1:4222 \
+dotnet test examples/cqrs/cqrs.sln -c Release --filter FullyQualifiedName~GenericQueryTransitionTests
+```
 
 ## AppVeyor
 

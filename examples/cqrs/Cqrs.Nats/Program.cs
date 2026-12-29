@@ -1,6 +1,4 @@
-using Cqrs.Domain.Features.Ordering.Models;
 using Cqrs.Domain.Models;
-using Cqrs.Domain.Features.Ordering.QueryResult;
 using In.Cqrs.Nats;
 using In.Cqrs.Nats.Queries;
 using Web.Infrastructure;
@@ -23,11 +21,11 @@ if (respond)
 else
     builder.Services.AddBalanceContracts();
 
-var catalog = new GenericQueryCatalog()
-    .AddEntity<UserBalance>("user-balance", false, nameof(UserBalance.UserId), nameof(UserBalance.Balance))
-    .AddProjection<UserBalance, BalanceItem>("balance-item")
-    .AddEntity<SimpleMessageResult>("message-result", false, nameof(SimpleMessageResult.Id));
-builder.Services.AddNatsGenericQueries(catalog, respond, useRemoteBuilder: role is not "Worker");
+if (respond)
+    builder.Services.AddNatsGenericQueries(options => options.ExcludeEntity<SimpleMessageResult>(),
+        respond: true, useRemoteBuilder: role is not "Worker");
+else
+    builder.Services.AddNatsGenericQueries();
 if (role is not "Worker") builder.Services.AddBalanceHttp();
 builder.Services.AddHealthChecks();
 var app = builder.Build();

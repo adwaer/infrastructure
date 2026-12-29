@@ -16,7 +16,7 @@ namespace Cqrs.QueryHandlers.Features.Ordering
             cancellationToken.ThrowIfCancellationRequested();
             var balance = await queryBuilder
                 .Where(UserBalanceSpecifications.ForUser(criterion.UserId))
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(cancellationToken);
 
             return new UserBalanceQueryResult(balance?.Balance ?? 0);
         }
